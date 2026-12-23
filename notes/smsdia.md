@@ -9,6 +9,7 @@ My notes on adding the `Smsdia` extension to UDB: what it does, what I added, ho
 I tested it and what's still left.
 
 - Issue: [riscv/riscv-unified-db#2507](https://github.com/riscv/riscv-unified-db/issues/2507)
+- PR: [#3100](https://github.com/riscv/riscv-unified-db/pull/3100) (draft)
 - Branch: [`feat/smsdia`](https://github.com/vishnu97770/riscv-unified-db/tree/feat/smsdia)
 - Spec: [Supervisor Domains v0.9 (frozen)](https://github.com/riscv/riscv-smmtt/releases/download/v0.9/supervisor-domains-v0.9-20261214.pdf)
 
