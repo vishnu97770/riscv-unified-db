@@ -1,0 +1,30 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../schemas/ext_schema.json
+
+$schema: "ext_schema.json#"
+kind: extension
+name: Smgeien
+type: privileged
+long_name: Machine Guest External Interrupt Enables
+rvi_jira_issue: RVS-1345
+description: |
+  `Smgeien` lets M-mode software choose which guest interrupt files of a
+  _supervisor interrupt domain_ a supervisor domain can access. It adds the
+  `mgeien` CSR, so that supervisor domains can share the guest interrupt files
+  of one IMSIC supervisor interrupt domain.
+versions:
+  - version: "0.9.0"
+    state: frozen
+    release_date: "2026-12"
+    url: "https://github.com/riscv/riscv-smmtt/releases/download/v0.9/supervisor-domains-v0.9-20261214.pdf"
+    repositories:
+      - url: https://github.com/riscv/riscv-smmtt
+        branch: main
+requirements:
+  extension:
+    allOf:
+      - name: Smsdia
+      - name: Smaia
+      - name: H

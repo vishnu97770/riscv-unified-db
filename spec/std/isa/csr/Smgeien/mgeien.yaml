@@ -1,0 +1,49 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../../schemas/csr_schema.json
+
+$schema: "csr_schema.json#"
+kind: csr
+name: mgeien
+long_name: Machine Guest External Interrupt Enables
+address: 0x74D
+writable: true
+priv_mode: M
+length: MXLEN
+definedBy:
+  extension:
+    name: Smgeien
+description: |
+  Selects which guest interrupt files of the current supervisor interrupt
+  domain the supervisor domain can access. The current supervisor interrupt
+  domain is the one selected by `msdcfg.SIDN`.
+fields:
+  A:
+    location: 0
+    long_name: All external interrupts
+    description: |
+      When 1, the `msideip` bit of the current supervisor interrupt domain
+      reflects the OR of all external interrupts of that domain.
+
+      When 0, it reflects only the guest external interrupts whose bit in
+      `mgeien.GIF` is 0, together with the supervisor external interrupt if that
+      interrupt is not delegated to the supervisor domain.
+    type: RW
+    reset_value: UNDEFINED_LEGAL
+  GIF:
+    location_rv32: 31-1
+    location_rv64: 63-1
+    long_name: Guest interrupt file enables
+    description: |
+      Bit _i_ of `mgeien` enables access to guest interrupt file _i_ of the
+      current supervisor interrupt domain.
+
+      Bits `MGEILEN`:1 of `mgeien` are writable. All other bits of this field are
+      read-only zero.
+    type(): |
+      return MGEILEN > 0 ? CsrFieldType::RW : CsrFieldType::RO;
+    reset_value(): |
+      return MGEILEN > 0 ? UNDEFINED_LEGAL : 0;
+    sw_write(csr_value): |
+      return ((MXLEN'1 << MGEILEN) - 1) & csr_value.GIF;
