@@ -20,7 +20,8 @@ definedBy:
   extension:
     name: S
 sw_read(): |
-  return $bits(CSR[mip]) & $bits(CSR[mideleg]);
+  # by using sw_read, we'll get, e.g., the combined value of mip.SEIP
+  return CSR[mip].sw_read() & $bits(CSR[mideleg]);
 fields:
   SSIP:
     location: 1
