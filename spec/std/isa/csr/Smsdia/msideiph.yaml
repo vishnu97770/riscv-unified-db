@@ -1,0 +1,31 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../../schemas/csr_schema.json
+
+$schema: "csr_schema.json#"
+kind: csr
+name: msideiph
+long_name: Upper 32 bits of Machine Supervisor Interrupt Domain External Interrupt Pending
+address: 0xF5F
+writable: false
+priv_mode: M
+length: 32
+definedBy:
+  allOf:
+    - xlen: 32
+    - extension:
+        name: Smsdia
+description: |
+  Alias of bits 63:32 of `msideip`.
+fields:
+  PENDING:
+    location: 31-0
+    alias: msideip.PENDING[63:32]
+    long_name: External interrupt pending, domains 63 to 32
+    description: |
+      Alias of `msideip.PENDING[63:32]`.
+    type: RO-H
+    reset_value: 0
+sw_read(): |
+  return CSR[msideip].PENDING[63:32];

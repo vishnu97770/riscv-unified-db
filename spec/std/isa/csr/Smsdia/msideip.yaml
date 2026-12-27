@@ -1,0 +1,34 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../../schemas/csr_schema.json
+
+$schema: "csr_schema.json#"
+kind: csr
+name: msideip
+long_name: Machine Supervisor Interrupt Domain External Interrupt Pending
+address: 0xF4F
+writable: false
+priv_mode: M
+length: 64
+definedBy:
+  extension:
+    name: Smsdia
+description: |
+  Summarizes the external interrupts pending in every supervisor interrupt
+  domain, whichever domain `msdcfg.SIDN` selects.
+fields:
+  PENDING:
+    location: 63-0
+    long_name: External interrupt pending, by domain
+    description: |
+      Bit _i_ summarizes supervisor interrupt domain _i_.
+
+      When an APLIC implements the domain, the bit is the supervisor-level
+      external interrupt pending signal of that domain.
+
+      When an IMSIC implements the domain, the bit is 1 if and only if the SEIP
+      signal of that domain is asserted, or the bitwise AND of the internal
+      `hgeip` and `hgeie` registers of that domain is nonzero.
+    type: RO-H
+    reset_value: 0
