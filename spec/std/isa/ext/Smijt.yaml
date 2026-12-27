@@ -1,0 +1,31 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../schemas/ext_schema.json
+
+$schema: "ext_schema.json#"
+kind: extension
+name: Smijt
+type: privileged
+long_name: Interrupt jump table at Machine level
+rvi_jira_issue: RVS-1017
+description: |
+  `Smijt` adds hardware vectoring of M-mode interrupts through an _interrupt jump
+  table_ in memory. When `mtvec.MODE` is 3, the hart reads the handler address of
+  an interrupt from the table that the `mijt` CSR points to, and jumps to it.
+
+  The table holds full XLEN-bit addresses, so a handler can be anywhere in the
+  address space. The least-significant bit of an entry enables vectoring. When it
+  is 0, the interrupt goes to the common entry point in `mtvec` instead.
+
+  The read of a table entry uses the data endianness and needs read permission in
+  M-mode. If the read faults, the interrupt trap is aborted and a synchronous
+  exception is taken instead.
+versions:
+  - version: "0.21.0"
+    state: development
+    release_date: "2026-11"
+    url: "https://github.com/riscv/riscv-fast-interrupt/releases/download/v0.21/aclic-v0.21.pdf"
+    repositories:
+      - url: https://github.com/riscv/riscv-fast-interrupt
+        branch: master
