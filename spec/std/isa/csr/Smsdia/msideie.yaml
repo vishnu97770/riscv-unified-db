@@ -1,0 +1,39 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../../schemas/csr_schema.json
+
+$schema: "csr_schema.json#"
+kind: csr
+name: msideie
+long_name: Machine Supervisor Interrupt Domain External Interrupt Enable
+address: 0x74F
+writable: true
+priv_mode: M
+length: 64
+definedBy:
+  extension:
+    name: Smsdia
+description: |
+  Selects the supervisor interrupt domains that cause a machine supervisor domain
+  external interrupt (MSDEI).
+
+  It does not affect the supervisor-level and guest external interrupts of the
+  domain that `msdcfg.SIDN` selects.
+fields:
+  ENABLE:
+    location: 63-0
+    long_name: External interrupt enable, by domain
+    description: |
+      Bit _i_ enables MSDEI for supervisor interrupt domain _i_.
+
+      Bits for domains that are not implemented are read-only zero.
+    type: RW-R
+    reset_value: UNDEFINED_LEGAL
+    sw_write(csr_value): |
+      Bits<64> implemented_domains = (64'1 << NUM_SUPERVISOR_INTERRUPT_DOMAINS) - 1;
+      if (MXLEN == 32) {
+        # bits 63:32 are written through msideieh
+        return {CSR[msideie].ENABLE[63:32], csr_value.ENABLE[31:0] & implemented_domains[31:0]};
+      }
+      return csr_value.ENABLE & implemented_domains;

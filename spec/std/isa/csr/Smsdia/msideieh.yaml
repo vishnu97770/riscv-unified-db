@@ -1,0 +1,36 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../../schemas/csr_schema.json
+
+$schema: "csr_schema.json#"
+kind: csr
+name: msideieh
+long_name: Upper 32 bits of Machine Supervisor Interrupt Domain External Interrupt Enable
+address: 0x75F
+writable: true
+priv_mode: M
+length: 32
+definedBy:
+  allOf:
+    - xlen: 32
+    - extension:
+        name: Smsdia
+description: |
+  Alias of bits 63:32 of `msideie`.
+fields:
+  ENABLE:
+    location: 31-0
+    alias: msideie.ENABLE[63:32]
+    long_name: External interrupt enable, domains 63 to 32
+    description: |
+      Alias of `msideie.ENABLE[63:32]`.
+    type: RW-R
+    reset_value: UNDEFINED_LEGAL
+    sw_write(csr_value): |
+      Bits<64> implemented_domains = (64'1 << NUM_SUPERVISOR_INTERRUPT_DOMAINS) - 1;
+      Bits<32> enable = csr_value.ENABLE & implemented_domains[63:32];
+      CSR[msideie].ENABLE = {enable, CSR[msideie].ENABLE[31:0]};
+      return enable;
+sw_read(): |
+  return CSR[msideie].ENABLE[63:32];

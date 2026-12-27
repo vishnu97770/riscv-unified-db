@@ -1,0 +1,19 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../schemas/param_schema.json
+
+$schema: "param_schema.json#"
+kind: parameter
+name: NUM_SUPERVISOR_INTERRUPT_DOMAINS
+long_name: Number of supervisor interrupt domains
+description: |
+  The number of supervisor interrupt domains connected to the hart. With _N_
+  domains, they are numbered 0 to _N_-1.
+schema:
+  type: integer
+  minimum: 1
+  maximum: 64
+definedBy:
+  extension:
+    name: Smsdia

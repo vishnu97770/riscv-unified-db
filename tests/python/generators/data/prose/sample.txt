@@ -286,6 +286,7 @@ Valid interrupt codes are:
 ! 11 ! MachineExternal
 ! 12 ! SupervisorGuestExternal
 ! 13 ! LocalCounterOverflow
+! 14 ! MachineSupervisorDomainExternal
 !===
 
 Valid exception codes are:

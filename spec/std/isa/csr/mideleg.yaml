@@ -227,3 +227,16 @@ fields:
         CSR[hideleg].LCOFI = 0;
       }
       return csr_value.LCOFI;
+  MSDEI:
+    location: 14
+    description: |
+      *Machine Supervisor Domain External Interrupt delegation*
+
+      When 1, machine supervisor domain external interrupts are delegated to (H)S-mode.
+      They cannot be delegated further to VS-mode.
+    type(): |
+      return MIDELEG_DELEGATABLE[14] ? CsrFieldType::RW : CsrFieldType::RO;
+    reset_value: 0
+    definedBy:
+      extension:
+        name: Smsdia
