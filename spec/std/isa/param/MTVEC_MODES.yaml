@@ -18,6 +18,9 @@ description: |
       Direct; All traps set `pc` to `mtvec.BASE`
     1::
       Vectored; Asynchronous interrupts set `pc` to `mtvec.BASE` + 4 x cause.
+    3::
+      Interrupt jump table; Interrupts set `pc` to an address read from the table that `mijt`
+      points to. Only available with the `Smijt` extension.
 
   If only one mode is given, `mtvec.MODE` is assumed to be read-only with that value.
   Otherwise, `mtvec.MODE` is read-write.
@@ -25,18 +28,34 @@ schema:
   type: array
   items:
     type: integer
-    enum: [0, 1]
+    enum: [0, 1, 3]
   minItems: 1
-  maxItems: 2
+  maxItems: 3
   uniqueItems: true
 requirements:
-  # If `mtvec` is read-only, the mode cannot be changed.
-  if:
-    param:
-      name: MTVEC_ACCESS
-      equal: ro
-  then:
-    param:
-      name: MTVEC_MODES
-      size: true
-      equal: 1
+  allOf:
+    # If `mtvec` is read-only, the mode cannot be changed.
+    - if:
+        param:
+          name: MTVEC_ACCESS
+          equal: ro
+      then:
+        param:
+          name: MTVEC_MODES
+          size: true
+          equal: 1
+    # Interrupt jump table mode exists if, and only if, Smijt is implemented.
+    - if:
+        param:
+          name: MTVEC_MODES
+          includes: 3
+      then:
+        extension:
+          name: Smijt
+    - if:
+        extension:
+          name: Smijt
+      then:
+        param:
+          name: MTVEC_MODES
+          includes: 3

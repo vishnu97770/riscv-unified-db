@@ -61,11 +61,15 @@ fields:
     description: |
       Vectoring mode for asynchronous interrupts.
 
-      0 - Direct, 1 - Vectored
+      0 - Direct, 1 - Vectored, 3 - Interrupt jump table (only with the `Smijt` extension)
 
       When Direct, all synchronous exceptions and asynchronous interrupts jump to (`mtvec.BASE` << 2).
 
       When Vectored, asynchronous interrupts jump to (`mtvec.BASE` << 2 + `mcause.CODE`*4) while synchronous exceptions continue to jump to (`mtvec.BASE` << 2).
+
+      When Interrupt jump table, an interrupt reads an entry from the table that `mijt` points to. If the
+      least-significant bit of the entry is 1, the hart jumps to the handler address in the entry. If it is 0,
+      the hart jumps to (`mtvec.BASE` << 2).
     type(): |
       if (MTVEC_ACCESS == "ro") {
         return CsrFieldType::RO;

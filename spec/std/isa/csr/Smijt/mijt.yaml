@@ -1,0 +1,54 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../../schemas/csr_schema.json
+
+$schema: "csr_schema.json#"
+kind: csr
+name: mijt
+long_name: Machine Interrupt Jump Table Base Address
+address: 0x307
+writable: true
+priv_mode: M
+length: MXLEN
+definedBy:
+  extension:
+    name: Smijt
+description: |
+  Holds the base address of the M-mode interrupt jump table, which is used when
+  `mtvec.MODE` is 3.
+
+  The table entry for an interrupt is at address
+  (`mijt.BASE` << 6) + (offset << (`mijt.SHAMT` + log2(MXLEN/8))). The offset is the
+  minor interrupt identity for an external interrupt, and the negated major
+  interrupt identity for any other interrupt.
+fields:
+  BASE:
+    location_rv32: 31-6
+    location_rv64: 63-6
+    long_name: Interrupt jump table base
+    description: |
+      Bits [MXLEN-1:6] of the base address of the interrupt jump table.
+
+      The base address is aligned to `MIJT_BASE_ALIGNMENT` bytes. Address bits below
+      that alignment are read-only zero, so software can find the alignment by
+      writing ones to them and reading them back.
+    type: RW-R
+    reset_value: UNDEFINED_LEGAL
+    sw_write(csr_value): |
+      return csr_value.BASE & ~((MIJT_BASE_ALIGNMENT >> 6) - 1);
+  SHAMT:
+    location: 1-0
+    long_name: Jump table offset shift amount
+    description: |
+      Additional shift amount that is applied to the jump table offset. It adjusts
+      the offset for ABI-defined pointer sizes, or leaves space in each table entry,
+      for example for handler arguments.
+
+      Each entry takes (MXLEN/8) << `mijt.SHAMT` bytes.
+    type(): |
+      return ($array_size(MIJT_SHAMT_LEGAL_VALUES) == 1) ? CsrFieldType::RO : CsrFieldType::RWR;
+    reset_value(): |
+      return ($array_size(MIJT_SHAMT_LEGAL_VALUES) == 1) ? MIJT_SHAMT_LEGAL_VALUES[0] : UNDEFINED_LEGAL;
+    sw_write(csr_value): |
+      return $array_includes?(MIJT_SHAMT_LEGAL_VALUES, csr_value.SHAMT) ? csr_value.SHAMT : UNDEFINED_LEGAL_DETERMINISTIC;
