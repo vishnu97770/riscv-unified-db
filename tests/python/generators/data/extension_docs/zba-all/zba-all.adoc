@@ -1233,6 +1233,8 @@ needs to be called after any state update that could change a pending interrupt.
    - CSR[hvip]
    - CSR[hgeip]
    - CSR[hgeie]
+   - CSR[msideip]
+   - CSR[msideie]
    - mode changes
 
 

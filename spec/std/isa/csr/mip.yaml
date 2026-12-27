@@ -433,10 +433,32 @@ fields:
     definedBy:
       extension:
         name: Sscofpmf
+  MSDEIP:
+    location: 14
+    alias:
+      - sip.MSDEIP
+    description: |
+      *Machine Supervisor Domain External Interrupt Pending*
+
+      Read-only. It is 1 when the bitwise AND of `msideip` and `msideie` is nonzero.
+
+      _Alias_:
+
+      * `sip.MSDEIP` when `mideleg.MSDEI` is set
+    type: RO-H
+    reset_value: 0
+    definedBy:
+      extension:
+        name: Smsdia
 sw_read(): |
+  # MSDEIP has no state of its own: it summarizes the supervisor interrupt domains
+  Boolean msdei_pending =
+    implemented?(ExtensionName::Smsdia) && ((CSR[msideip].PENDING & CSR[msideie].ENABLE) != 0);
+
   # OR in the hidden smode external interrupt
   return
-    $bits(CSR[mip])
+    ($bits(CSR[mip]) & ~MXLEN'h4000)
     | ((CSR[misa].S == 1'b1 && pending_smode_external_interrupt)
          ? 10'h200
-         : 0);
+         : 0)
+    | (msdei_pending ? 15'h4000 : 0);

@@ -73,3 +73,19 @@ fields:
     definedBy:
       extension:
         name: Sscofpmf
+  MSDEIE:
+    location: 14
+    alias: mie.MSDEIE
+    description: |
+      Machine Supervisor Domain External Interrupt Enable
+    type: RW-R
+    sw_write(csr_value): |
+      if (CSR[mideleg].MSDEI == 1'b1) {
+        CSR[mie].MSDEIE = csr_value.MSDEIE;
+        return csr_value.MSDEIE;
+      }
+      return 1'b0;
+    reset_value: UNDEFINED_LEGAL
+    definedBy:
+      extension:
+        name: Smsdia

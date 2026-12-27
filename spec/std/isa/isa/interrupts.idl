@@ -158,6 +158,8 @@ function refresh_pending_interrupts {
        - CSR[hvip]
        - CSR[hgeip]
        - CSR[hgeie]
+       - CSR[msideip]
+       - CSR[msideie]
        - mode changes
   }
   body {
@@ -225,7 +227,7 @@ function highest_priority_interrupt {
     priority interrupt code that is set
 
     Interrupt priority is:
-      MEI, MSI, MTI, SEI, SSI, STI, SGEI, VSEI, VSSI, VSTI, LCOFI
+      MEI, MSI, MTI, MSDEI, SEI, SSI, STI, SGEI, VSEI, VSSI, VSTI, LCOFI
   }
   body{
     if (int_mask[$bits(InterruptCode::MachineExternal)] == 1'b1) {
@@ -234,6 +236,9 @@ function highest_priority_interrupt {
       return InterruptCode::MachineSoftware;
     } else if (int_mask[$bits(InterruptCode::MachineTimer)] == 1'b1) {
       return InterruptCode::MachineTimer;
+    } else if (implemented?(ExtensionName::Smsdia)
+               && int_mask[$bits(InterruptCode::MachineSupervisorDomainExternal)] == 1'b1) {
+      return InterruptCode::MachineSupervisorDomainExternal;
     } else if (CSR[misa].S == 1'b1) {
       if (int_mask[$bits(InterruptCode::SupervisorExternal)] == 1'b1) {
         return InterruptCode::SupervisorExternal;

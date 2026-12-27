@@ -35,7 +35,7 @@ definedBy:
     name: S
 requirements:
   allOf:
-    # Reserved interrupt codes (0, 4, 8, 14, 15) cannot be delegated
+    # Reserved interrupt codes (0, 4, 8, 15) cannot be delegated
     - param:
         allOf:
           - name: MIDELEG_DELEGATABLE
@@ -46,9 +46,6 @@ requirements:
             equal: false
           - name: MIDELEG_DELEGATABLE
             index: 8
-            equal: false
-          - name: MIDELEG_DELEGATABLE
-            index: 14
             equal: false
           - name: MIDELEG_DELEGATABLE
             index: 15
@@ -117,6 +114,16 @@ requirements:
         param:
           name: MIDELEG_DELEGATABLE
           index: 13
+          equal: false
+    # MSDEI (bit 14) is defined by Smsdia
+    - if:
+        not:
+          extension:
+            name: Smsdia
+      then:
+        param:
+          name: MIDELEG_DELEGATABLE
+          index: 14
           equal: false
     # VSSI, VSTI, and VSEI are always delegated to HS-mode when H is implemented
     - if:

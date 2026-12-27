@@ -109,3 +109,12 @@ fields:
       extension:
         name: Sscofpmf
     reset_value: 0
+  MSDEIE:
+    location: 14
+    description: |
+      Enables Machine Supervisor Domain External Interrupts.
+    type: RW
+    definedBy:
+      extension:
+        name: Smsdia
+    reset_value: UNDEFINED_LEGAL
