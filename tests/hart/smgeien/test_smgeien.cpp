@@ -32,6 +32,7 @@ namespace {
   struct Target {
     using Hart = HartType<Soc>;
     static constexpr unsigned xlen = Xlen, geilen = Geilen;
+    static constexpr bool smgeien = true;
     static constexpr uint64_t writable = files(Mgeilen), implemented = files(Geilen);
     static std::string name() { return fmt::format("rv{}-m{}", Xlen, Mgeilen); }
   };
@@ -39,7 +40,17 @@ namespace {
   using Rv32M1 = Target<Rv32M1_Hart, 32, 1, 1>;
   using Rv32M31 = Target<Rv32M31_Hart, 32, 31, 5>;
   using Rv64M0 = Target<Rv64M0_Hart, 64, 0, 0>;
+  using Rv64M31 = Target<Rv64M31_Hart, 64, 31, 0>;
   using Rv64M63 = Target<Rv64M63_Hart, 64, 63, 63>;
+
+  // H without Smgeien, so without mgeien.
+  struct Rv32H5 {
+    using Hart = Rv32H5_Hart<Soc>;
+    static constexpr unsigned xlen = 32;
+    static constexpr bool smgeien = false;
+    static constexpr uint64_t implemented = files(5);
+    static std::string name() { return "rv32-h5"; }
+  };
 
   template <typename T>
   class Machine {
@@ -53,15 +64,26 @@ namespace {
               m_soc))) {
       // Not Hart::reset(): with H, resetting hgatp reads a parameter that exists only for the
       // other XLEN, and aborts.
-      for (const char* csr : {"mgeien", "hgeip", "hgeie", "hvip", "hip"}) m_hart->csr(csr)->reset();
+      for (const char* csr : {"hgeip", "hgeie", "hvip", "hip"}) m_hart->csr(csr)->reset();
       set_pending(0);
-      write("mgeien", 0);
+      if (T::smgeien) {
+        m_hart->csr("mgeien")->reset();
+        write("mgeien", 0);
+      }
     }
 
     // As a CSR instruction reads it: the hart returns all 64 bits, and the instruction keeps XLEN.
     uint64_t read(const std::string& csr) {
       const uint64_t value = m_hart->csr(csr)->sw_read(Bits<8>{T::xlen}).get();
       return T::xlen == 32 ? value & 0xffffffff : value;
+    }
+    // Whether these bits of a CSR are defined, and zero. A value that is undefined throws.
+    bool are_zero(const std::string& csr, uint64_t bits) {
+      try {
+        return (m_hart->csr(csr)->sw_read(Bits<8>{T::xlen}) & Bits<64>{bits}).get() == 0;
+      } catch (const std::exception&) {
+        return false;
+      }
     }
     void write(const std::string& csr, uint64_t value) {
       REQUIRE(m_hart->csr(csr)->sw_write(Bits<64>{value}, Bits<8>{T::xlen}));
@@ -78,7 +100,8 @@ namespace {
 
 }  // namespace
 
-#define SMGEIEN_TEST(name) TEMPLATE_TEST_CASE(name, "[smgeien]", Rv32M1, Rv32M31, Rv64M0, Rv64M63)
+#define SMGEIEN_TEST(name) \
+  TEMPLATE_TEST_CASE(name, "[smgeien]", Rv32M1, Rv32M31, Rv64M0, Rv64M31, Rv64M63)
 
 // "bits `MGEILEN:1` shall be writable in `mgeien`. All other bit positions in the `GIF` field
 // shall be read-only zeros."
@@ -165,4 +188,60 @@ SMGEIEN_TEST("a file that mgeien hides does not make SGEIP pending") {
     m.write("mgeien", kAll & ~bit(file));
     CHECK((m.read("hip") & kSgei) == 0);
   }
+}
+
+// "All other bits of `hgeip` are zero." and "All other bits of `hgeie` are read-only zero."
+// Here mgeien opens every file it can, and MGEILEN may be larger than GEILEN.
+SMGEIEN_TEST("guest interrupt files above GEILEN are not visible") {
+  Machine<TestType> m;
+  m.write("hvip", 0);
+  m.write("mgeien", kAll);
+  // Before software writes hgeie, only the enables of implemented files are undefined.
+  CHECK(m.are_zero("hgeie", ~TestType::implemented));
+  m.write("hgeie", kAll);
+  m.set_pending(kAll);
+  CHECK(m.read("hgeip") == TestType::implemented);
+  CHECK(m.read("hgeie") == TestType::implemented);
+  m.set_pending(~TestType::implemented);
+  CHECK(m.read("hgeip") == 0);
+  CHECK((m.read("hip") & kSgei) == 0);
+}
+
+// Any order of changes to mgeien, hgeie and the pending interrupts, against a model of the
+// internal registers.
+SMGEIEN_TEST("hidden enables survive every change of mgeien") {
+  Machine<TestType> m;
+  m.write("mgeien", kAll);
+  m.write("hgeie", 0);
+  uint64_t internal_hgeie = 0, random = 0x9e3779b97f4a7c15;
+  const auto next = [&random] {
+    random ^= random << 13;
+    random ^= random >> 7;
+    random ^= random << 17;
+    return random;
+  };
+  for (int i = 0; i < 1000; ++i) {
+    CAPTURE(i);
+    const uint64_t mgeien = next(), hgeie = next(), pending = next();
+    const uint64_t visible = mgeien & TestType::implemented;
+    m.write("mgeien", mgeien);
+    m.set_pending(pending);
+    m.write("hgeie", hgeie);
+    internal_hgeie = (internal_hgeie & ~visible) | (hgeie & visible);
+    REQUIRE(m.read("hgeie") == (internal_hgeie & visible));
+    REQUIRE(m.read("hgeip") == (pending & visible));
+    m.write("mgeien", kAll);
+    REQUIRE(m.read("hgeie") == internal_hgeie);
+  }
+}
+
+// Hypervisor extension: "bits GEILEN:1 shall be writable in `hgeie`, and all other bit positions
+// shall be read-only zeros in both `hgeip` and `hgeie`."
+TEST_CASE("without Smgeien, files above GEILEN are not visible either", "[smgeien]") {
+  Machine<Rv32H5> m;
+  CHECK(m.are_zero("hgeie", ~Rv32H5::implemented));
+  m.write("hgeie", kAll);
+  m.set_pending(kAll);
+  CHECK(m.read("hgeip") == Rv32H5::implemented);
+  CHECK(m.read("hgeie") == Rv32H5::implemented);
 }
