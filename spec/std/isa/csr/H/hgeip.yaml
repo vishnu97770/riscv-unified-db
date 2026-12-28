@@ -34,8 +34,9 @@ fields:
     reset_value: 0
     description: Pending bits; see description of hgeip
 sw_read(): |
+  # GEILEN:1. Bit 0 is not a guest interrupt file, and in mgeien it is mgeien.A.
+  Bits<MXLEN> implemented_files = ((MXLEN'1 << NUM_EXTERNAL_GUEST_INTERRUPTS) - 1) << 1;
   if (implemented?(ExtensionName::Smgeien)) {
-    # bit 0 of mgeien is mgeien.A, not a guest interrupt file
-    return $bits(CSR[hgeip]) & $bits(CSR[mgeien]) & ~MXLEN'1;
+    return $bits(CSR[hgeip]) & $bits(CSR[mgeien]) & implemented_files;
   }
-  return $bits(CSR[hgeip]);
+  return $bits(CSR[hgeip]) & implemented_files;

@@ -20,7 +20,7 @@ on `hgeip` and `hgeie`, for one supervisor interrupt domain. The rest is listed 
 | `mgeien` 0x74D: MXLEN bits, `A` is bit 0, `GIF` is the rest | 341-365 | Done | `csr/Smgeien/mgeien.yaml` |
 | Bits `MGEILEN:1` writable, the others read-only zero | 376-379 | Done | the same |
 | `MGEILEN` is the largest `GEILEN` of all domains | 376-378 | Done, as far as UDB knows `GEILEN` | `param/MGEILEN.yaml` |
-| `hgeip` shows only the files enabled in `mgeien` | 387-389 | Done for one domain | `csr/H/hgeip.yaml` |
+| `hgeip` shows only the files enabled in `mgeien`, up to `GEILEN` | 387-389 | Done for one domain | `csr/H/hgeip.yaml` |
 | `hgeie` reads and writes only those files | 391-393 | Done for one domain | `csr/H/hgeie.yaml` |
 | `msideip` depends on `mgeien.A` and `mgeien.GIF` | 402-425 | **Text only** | `msideip.yaml`, `mgeien.yaml` |
 | Bit 9 of `mvien` must be writable | 339 | **Not done** | UDB has no `mvien` |
@@ -44,6 +44,19 @@ on `hgeip` and `hgeie`, for one supervisor interrupt domain. The rest is listed 
 - `hip.SGEIP` uses the visible `hgeip` and `hgeie`. The H extension defines it from those two CSRs.
 - UDB's one stored `hgeip` and `hgeie` stand for the internal pair of the current domain.
 
+## Files above GEILEN
+
+`MGEILEN` is the largest `GEILEN` of all domains, so `mgeien` can enable files that the current domain
+does not have. Those bits of `hgeip` and `hgeie` are zero (lines 387-393, and the H extension in
+`hypervisor.adoc`, "Hypervisor Guest External Interrupt Registers").
+
+**The hart's input does not ensure that.** The platform writes `hgeip` through a field of 31 or 63 bits,
+and nothing compares it with `GEILEN`. UDB used to hide bits only with `mgeien`. With `MGEILEN` 31 and
+`GEILEN` 5 on RV32, `hgeip` could read `0xfffffffe`; the most it should show is `0x3e`. The same happened
+with H alone. The upper bits of `hgeie` were undefined between reset and the first write, not zero.
+
+Both registers now read as zero above `GEILEN`. The values they store are not changed.
+
 ## Unclear in the specification
 
 Lines 414-425 say when `msideip` bit _i_ is 1 if _i_ is the domain that `SIDN` selects. They do not
@@ -54,7 +67,16 @@ say what it is for the other domains. UDB's text keeps the `Smsdia` rule for tho
 | What | Command |
 |---|---|
 | `mgeien` fields; `MGEILEN` 0, 1, 31, 63 and values that are too large; `GEILEN`; each dependency | `mise exec -- uv run pytest tests/python/architecture/test_smgeien.py` |
-| Write mask, `hgeip`, `hgeie` and SGEIP, in generated C++ harts with `MGEILEN` 1 and 31 (RV32), 0 and 63 (RV64) | `mise exec -- tests/hart/smgeien/run.sh` |
+| Write mask, `hgeip`, `hgeie` and SGEIP, in generated C++ harts: see below | `mise exec -- tests/hart/smgeien/run.sh` |
+
+| Hart | `MGEILEN` | `GEILEN` | What it is for |
+|---|---|---|---|
+| RV32 | 1 | 1 | the smallest number of files |
+| RV32 | 31 | 5 | another domain has more files |
+| RV32 | no `Smgeien` | 5 | H alone |
+| RV64 | 0 | 0 | no files |
+| RV64 | 31 | 0 | no files in this domain, but in another |
+| RV64 | 63 | 63 | the largest number of files |
 
 The hart tests reset only the registers they use. A generated hart with H cannot do a full reset when
 SXLEN has one value: `hgatp` reads a parameter that exists only for the other width (upstream issue 2934).
@@ -66,7 +88,7 @@ as reading a single field already did.
 `hvip` has no defined reset value either, and `hip` compares its bits. A generated hart therefore stops if
 software reads `hip` before it writes `hvip`. This was so before `Smgeien`; the SGEIP test writes `hvip` first.
 
-The second needs a C++ compiler, GMP and network access, and takes several minutes. CI does not run it.
+The hart tests need a C++ compiler, GMP and network access, and take several minutes. CI does not run them.
 
 ## Follow-ups, in order
 
@@ -78,5 +100,11 @@ The second needs a C++ compiler, GMP and network access, and takes several minut
 5. **Guest interrupt files**, so that `vsiselect`, `vsireg` and `vstopei` can act on the one that
    `hstatus.VGEIN` selects, or on none if `mgeien` hides it. UDB has no model of an IMSIC.
 
-Found on the way, and not part of `Smgeien`: `mip.SGEIP` is a stored bit that nothing sets, while
-`hip.SGEIP` is computed.
+Until 2, 3 and 5, UDB also has one `GEILEN` for all domains, and `vsireg` finds no register for any guest
+interrupt file, hidden or not.
+
+Found on the way, and not part of `Smgeien`:
+
+- `mip.SGEIP` is a stored bit that nothing sets, while `hip.SGEIP` is computed.
+- `hip.VSEIP` does not include the bit of `hgeip` that `hstatus.VGEIN` selects, as the H extension
+  requires. Once it does, it should use the visible `hgeip`, so that a hidden file cannot set it.

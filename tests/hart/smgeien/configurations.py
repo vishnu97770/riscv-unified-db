@@ -12,18 +12,29 @@ sys.path.insert(0, str(ROOT))
 
 from tests.python.architecture.test_smgeien import configuration
 
-# MGEILEN decides which bits of mgeien are writable, and GEILEN which bits of hgeie are.
+# MGEILEN decides which bits of mgeien are writable, and GEILEN which bits of hgeip and hgeie
+# are implemented. MGEILEN is larger when another supervisor interrupt domain has more files.
 CONFIGURATIONS = {
     "rv32-m1": (32, 1, 1),
     "rv32-m31": (32, 31, 5),
     "rv64-m0": (64, 0, 0),
+    "rv64-m31": (64, 31, 0),
     "rv64-m63": (64, 63, 63),
+    # H without Smgeien
+    "rv32-h5": (32, None, 5),
 }
 
 output = Path(sys.argv[1])
 output.mkdir(parents=True, exist_ok=True)
 for name, (xlen, mgeilen, geilen) in CONFIGURATIONS.items():
-    data = configuration(xlen, mgeilen=mgeilen, geilen=geilen).to_dict()
+    data = configuration(xlen, mgeilen=mgeilen or 0, geilen=geilen).to_dict()
+    if mgeilen is None:
+        data["implemented_extensions"] = [
+            extension
+            for extension in data["implemented_extensions"]
+            if extension["name"] != "Smgeien"
+        ]
+        del data["params"]["MGEILEN"]
     data["name"] = name
     # The generated hart does not compile when this is 0.
     data["params"]["VMID_WIDTH"] = 1

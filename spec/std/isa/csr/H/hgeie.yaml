@@ -46,8 +46,9 @@ fields:
       }
       return writable_bits & csr_value.GEI_ENABLE;
 sw_read(): |
+  # GEILEN:1. Bit 0 is not a guest interrupt file, and in mgeien it is mgeien.A.
+  Bits<MXLEN> implemented_files = ((MXLEN'1 << NUM_EXTERNAL_GUEST_INTERRUPTS) - 1) << 1;
   if (implemented?(ExtensionName::Smgeien)) {
-    # bit 0 of mgeien is mgeien.A, not a guest interrupt file
-    return $bits(CSR[hgeie]) & $bits(CSR[mgeien]) & ~MXLEN'1;
+    return $bits(CSR[hgeie]) & $bits(CSR[mgeien]) & implemented_files;
   }
-  return $bits(CSR[hgeie]);
+  return $bits(CSR[hgeie]) & implemented_files;
