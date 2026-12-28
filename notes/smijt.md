@@ -51,7 +51,7 @@ timer is interrupt 7, so its entry is at `0x80001000 - 7 × 8 = 0x80000FC8`.
 
 | File | What it is |
 |---|---|
-| `spec/std/isa/ext/Smijt.yaml` | The extension: v0.21.0, in development, no requirements |
+| `spec/std/isa/ext/Smijt.yaml` | The extension: v0.8.0, in development, no requirements |
 | `spec/std/isa/csr/Smijt/mijt.yaml` | The register, at address `0x307` |
 | `spec/std/isa/param/MIJT_BASE_ALIGNMENT.yaml` | How the table must be aligned |
 | `spec/std/isa/param/MIJT_SHAMT_LEGAL_VALUES.yaml` | Which `SHAMT` values a chip supports |
@@ -63,8 +63,9 @@ timer is interrupt 7, so its entry is at `0x80001000 - 7 × 8 = 0x80000FC8`.
 - **Smijt and mode 3 go together.** Mode 3 is only allowed with Smijt, and a chip with
   Smijt must support mode 3. The spec says Smijt adds the mode, but doesn't state the
   second rule directly. I added it because Smijt can't be used without mode 3.
-- **The version is `0.21.0`,** the same as the spec. `Smidctrl`, from the same spec, is in
-  UDB as `0.8.0`, and I didn't find a reason for that number.
+- **The version is `0.8.0`,** not `0.21.0`, the number of the spec release. The spec calls
+  itself `stable`, and UDB records a stable spec as `0.8` (PR 2502). `Smidctrl`, from the
+  same spec, uses the same number (PR 2921). I first used `0.21.0`, which was wrong.
 
 There is also an older draft in the official repo, PR 2777, that covers Smijt from spec
 v0.20. I wrote mine from v0.21, and added mode 3 and the two parameters.
