@@ -17,6 +17,8 @@ description: |
 
   The number of bits implemented in hgeip and hgeie for guest external interrupts is UNSPECIFIED and may be zero.
   This number is known as GEILEN. The least-significant bits are implemented first, apart from bit 0. Hence, if GEILEN is nonzero, bits GEILEN:1 shall be writable in hgeie, and all other bit positions shall be read-only zeros in both hgeip and hgeie
+
+  With the `Smgeien` extension, a bit of hgeip also reads as zero while the same bit of `mgeien` is 0.
 address: 0xE12
 priv_mode: S
 definedBy:
@@ -31,3 +33,9 @@ fields:
     type: RO-H
     reset_value: 0
     description: Pending bits; see description of hgeip
+sw_read(): |
+  if (implemented?(ExtensionName::Smgeien)) {
+    # bit 0 of mgeien is mgeien.A, not a guest interrupt file
+    return $bits(CSR[hgeip]) & $bits(CSR[mgeien]) & ~MXLEN'1;
+  }
+  return $bits(CSR[hgeip]);

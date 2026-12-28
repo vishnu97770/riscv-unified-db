@@ -19,6 +19,8 @@ description: |
   The number of bits implemented in hgeie for guest external interrupts is UNSPECIFIED and may be zero. This number is known as GEILEN. The least-significant bits are implemented first, apart from bit 0. Hence, if GEILEN is nonzero, bits GEILEN:1 shall be writable in hgeie, and all other bit positions shall be read-only zeros.
 
   Register hgeie selects the subset of guest external interrupts that cause a supervisor-level (HS-level) guest external interrupt. The enable bits in hgeie do not affect the VS-level external interrupt signal selected from hgeip by hstatus.VGEIN.
+
+  With the `Smgeien` extension, a bit of hgeie is also read-only zero while the same bit of `mgeien` is 0. The enable it hides keeps its value.
 address: 0x607
 priv_mode: S
 definedBy:
@@ -35,4 +37,17 @@ fields:
     reset_value: UNDEFINED_LEGAL
     description: Enable bits; see description of hgeie
     sw_write(csr_value): |
-      return ((MXLEN'1 << NUM_EXTERNAL_GUEST_INTERRUPTS) - 1) & csr_value.GEI_ENABLE;
+      Bits<MXLEN> writable_bits = (MXLEN'1 << NUM_EXTERNAL_GUEST_INTERRUPTS) - 1;
+      if (implemented?(ExtensionName::Smgeien)) {
+        # keep the enables of the files that mgeien hides
+        Bits<MXLEN> accessible = CSR[mgeien].GIF;
+        Bits<MXLEN> hidden = ($bits(CSR[hgeie]) >> 1) & ~accessible;
+        return (hidden | (csr_value.GEI_ENABLE & accessible)) & writable_bits;
+      }
+      return writable_bits & csr_value.GEI_ENABLE;
+sw_read(): |
+  if (implemented?(ExtensionName::Smgeien)) {
+    # bit 0 of mgeien is mgeien.A, not a guest interrupt file
+    return $bits(CSR[hgeie]) & $bits(CSR[mgeien]) & ~MXLEN'1;
+  }
+  return $bits(CSR[hgeie]);
