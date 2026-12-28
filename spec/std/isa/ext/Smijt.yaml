@@ -22,7 +22,7 @@ description: |
   M-mode. If the read faults, the interrupt trap is aborted and a synchronous
   exception is taken instead.
 versions:
-  - version: "0.21.0"
+  - version: "0.8.0"
     state: development
     release_date: "2026-11"
     url: "https://github.com/riscv/riscv-fast-interrupt/releases/download/v0.21/aclic-v0.21.pdf"
