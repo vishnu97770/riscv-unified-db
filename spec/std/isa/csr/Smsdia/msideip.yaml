@@ -30,5 +30,13 @@ fields:
       When an IMSIC implements the domain, the bit is 1 if and only if the SEIP
       signal of that domain is asserted, or the bitwise AND of the internal
       `hgeip` and `hgeie` registers of that domain is nonzero.
+
+      With the `Smgeien` extension, the bit of the domain that `msdcfg.SIDN` selects
+      is instead 1 if and only if one of these is true:
+
+      * `mip.SEIP` is 1 and bit 9 (SEI) of `mideleg` is 0.
+      * `mip.SEIP` is 1 and `mgeien.A` is 1.
+      * The bitwise AND of the internal `hgeip` and `hgeie` registers of that domain
+        is nonzero, counting only the bits that are 0 in `mgeien` when `mgeien.A` is 0.
     type: RO-H
     reset_value: 0

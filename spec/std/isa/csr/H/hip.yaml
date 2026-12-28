@@ -20,7 +20,8 @@ sw_read(): |
   XReg res = 0;
 
   # SGEIP: 1 iff bitwise AND of hgeip and hgeie is nonzero
-  if (($bits(CSR[hgeie]) & $bits(CSR[hgeip])) != 0) {
+  # by using sw_read, we'll get only the files that mgeien gives access to, with Smgeien
+  if ((CSR[hgeie].sw_read() & CSR[hgeip].sw_read()) != 0) {
     res[12] = 1'b1;
   }
 

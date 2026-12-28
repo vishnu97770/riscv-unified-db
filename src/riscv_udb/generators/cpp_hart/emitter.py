@@ -177,7 +177,11 @@ class Emitter:
             dtype = node.expression.type(self.symtab)
             if dtype.kind is TypeKind.ENUM_REF:
                 return f"Bits<{dtype.enum_class.width}>{{{emit(node.expression)}.value()}}"
-            return f"{cpp_type(node.type(self.symtab))}({emit(node.expression)})"
+            target = cpp_type(node.type(self.symtab))
+            if dtype.kind is TypeKind.CSR:
+                # A CSR can hold unknown bits, for example after reset; _Bits throws on them.
+                target = target.replace("_Bits<", "_PossiblyUnknownBits<", 1)
+            return f"{target}({emit(node.expression)})"
         if isinstance(node, ast.EnumCast):
             return f"{node.enum_class_name.name}{{{emit(node.expression)}}}"
         if isinstance(node, (ast.EnumSize, ast.EnumElementSize)):

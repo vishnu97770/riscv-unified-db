@@ -102,10 +102,11 @@ Open <http://localhost:8080/?ext=Smgeien>.
 
 ## What is left
 
-- [ ] Add the effect of `mgeien` on `hgeip`, `hgeie`, `vsiselect`, `vsireg` and `vstopei`
+- [x] Add the effect of `mgeien` on `hgeip` and `hgeie`, for one domain ([audit](smgeien-audit.md))
+- [x] Add `msideip` and the MSDEI interrupt from Smsdia ([audit](smsdia-audit.md))
+- [ ] Add its effect on `vsiselect`, `vsireg` and `vstopei`
 - [ ] Make bit 9 of `mvien` writable, which the spec requires. UDB has no `mvien` yet
-- [ ] Add `msideip` and the MSDEI interrupt from Smsdia. UDB marks interrupt 14 as
-      reserved, but MSDEI is number 14, so that rule has to change
+- [ ] Compute `msideip` from `mgeien`. For now only its description says how
 
 ## What I learned
 

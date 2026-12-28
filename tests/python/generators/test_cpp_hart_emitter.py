@@ -54,6 +54,17 @@ def test_expression_lowering(text, expected):
     assert Emitter(table).expression(node) == expected
 
 
+def test_bits_of_csr_keeps_unknown_bits():
+    csr = SimpleNamespace(name="mockcsr", max_length=64, value=None)
+    table = SymbolTable(IdlEnvironment(csrs=(csr,), possible_xlens_cb=lambda: (64,)))
+    node = parse_expression("$bits(CSR[mockcsr])")
+    node.type_check(table)
+    assert (
+        Emitter(table).expression(node)
+        == "_PossiblyUnknownBits<64, false>(__UDB_CSR_BY_NAME(mockcsr)._hw_read())"
+    )
+
+
 def test_emission_owns_scopes_and_preserves_native_decode_access():
     table = SymbolTable()
     table.add(

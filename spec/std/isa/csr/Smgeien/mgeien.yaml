@@ -23,12 +23,14 @@ fields:
     location: 0
     long_name: All external interrupts
     description: |
-      When 1, the `msideip` bit of the current supervisor interrupt domain
-      reflects the OR of all external interrupts of that domain.
+      Selects which external interrupts of the current supervisor interrupt domain
+      its `msideip` bit reports.
 
-      When 0, it reflects only the guest external interrupts whose bit in
-      `mgeien.GIF` is 0, together with the supervisor external interrupt if that
-      interrupt is not delegated to the supervisor domain.
+      When 1, the bit reports `mip.SEIP` and every guest external interrupt that is
+      pending and enabled in the internal `hgeip` and `hgeie` of that domain.
+
+      When 0, it reports `mip.SEIP` only if bit 9 (SEI) of `mideleg` is 0, and only
+      those pending and enabled guest external interrupts whose bit in `mgeien` is 0.
     type: RW
     reset_value: UNDEFINED_LEGAL
   GIF:

@@ -10,6 +10,9 @@ long_name: Largest number of guest external interrupts in a supervisor interrupt
 description: |
   The maximum `GEILEN` across all supervisor interrupt domains. It sets how many
   bits of `mgeien.GIF` are writable.
+
+  `NUM_EXTERNAL_GUEST_INTERRUPTS` is the `GEILEN` of one domain, so `MGEILEN` is
+  at least that, and equal to it when there is only one domain.
 schema:
   type: integer
   minimum: 0
@@ -20,3 +23,10 @@ definedBy:
 requirements:
   idl(): |
     (MXLEN == 32) -> MGEILEN <= 31;
+    # MGEILEN >= NUM_EXTERNAL_GUEST_INTERRUPTS: a rule cannot compare two parameters directly
+    for (U32 geilen = 1; geilen < 64; geilen++) {
+      (NUM_EXTERNAL_GUEST_INTERRUPTS == geilen) -> MGEILEN >= geilen;
+    }
+    for (U32 geilen = 0; geilen < 64; geilen++) {
+      (NUM_SUPERVISOR_INTERRUPT_DOMAINS == 1 && NUM_EXTERNAL_GUEST_INTERRUPTS == geilen) -> MGEILEN == geilen;
+    }
