@@ -15,7 +15,8 @@ concurrency:
 jobs:
   pages:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    # Not in a fork: it has no Pages site to deploy to.
+    if: ${{ github.repository == 'riscv/riscv-unified-db' && github.event.workflow_run.conclusion == 'success' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
