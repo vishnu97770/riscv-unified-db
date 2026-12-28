@@ -10,37 +10,116 @@ file `modules/ROOT/pages/smsdia.adoc` of riscv/riscv-smmtt at tag `v0.9`, commit
 Line numbers below are in that file. The older release named `v0.9.0`, from August 2026,
 is a different text.
 
-Before this change UDB had only the extension's name, version, state and requirement.
+Lines marked "smsd" are in `smsd.adoc` of the same commit. Questions marked "smmtt" are issues in
+riscv/riscv-smmtt.
+
+**UDB does not fully support `Smsdia`.** It has the interrupt, its CSRs and its delegation. It does not
+have `msdcfg.SIDN`, or anything that depends on which domain is selected.
 
 ## Coverage
 
+**Scope** says who needs a gap closed. "Mentorship" is what UDB and the ISA Explorer need to describe the
+extension. "Modelling" is what a simulator needs to run it. See [Scope](#scope).
+
+### 1. Extension metadata
+
 | Requirement | Lines | Status | Where |
 |---|---|---|---|
-| `msideip` 0xF4F: 64-bit, read-only, one bit for each domain | 230-263 | Done | `csr/Smsdia/msideip.yaml` |
+| The extension and its name; v0.9, frozen, from the release | 166-171 | Done | `ext/Smsdia.yaml` |
+| Needs `Smsd` | smsd 9-12, 305-316 | Done, inferred | the same |
+| Does not need `Smaia` | 208-210 | Done, by not listing it | the same |
+
+### 2. CSR definitions
+
+| Requirement | Lines | Status | Where, or scope |
+|---|---|---|---|
+| `msideip` 0xF4F: 64-bit, read-only, one bit for each domain | 230-250 | Done | `csr/Smsdia/msideip.yaml` |
 | `msideiph` 0xF5F, only when MXLEN is 32 | 235-237 | Done | `csr/Smsdia/msideiph.yaml` |
 | `msideie` 0x74F: 64-bit, WARL | 265-288 | Done | `csr/Smsdia/msideie.yaml` |
 | `msideieh` 0x75F, only when MXLEN is 32 | 270-272 | Done | `csr/Smsdia/msideieh.yaml` |
-| MSDEI is bit 14 of `mip`, `mie`, `sip` and `sie` | 292-295 | Done | the four CSRs, `interrupt_code/` |
-| `mip.MSDEIP` is 1 if `msideip & msideie` is nonzero, and read-only | 300-301 | Done | `mip.yaml` `sw_read()` |
-| `mideleg` bit 14 delegates MSDEI to S-mode | 295-296 | Done | `mideleg.yaml`, `MIDELEG_DELEGATABLE.yaml` |
-| `sip.MSDEIP` and `sie.MSDEIE` are zero unless delegated, else aliases | 303-305 | Done | `sip.yaml`, `sie.yaml` |
+| MSDEI is bit 14 of `mip`, `mie`, `sip` and `sie`, and of `mideleg` | 292-296 | Done | the five CSRs, `interrupt_code/` |
 | No delegation to VS-mode; `hideleg` bit 14 is read-only zero | 296-298 | Done, by having no such field | tested |
-| Priority: MEI, MSI, MTI, MSDEI, SEI, ... | 307-312 | Done | `isa/interrupts.idl` |
-| `msdcfg.SIDN`: WLRL, 6 bits, 0 to the highest domain number | 182-194 | **Not done** | needs `msdcfg` |
-| One internal `hgeip` and `hgeie` for each domain | 222-228 | **Not done** | needs `SIDN` |
-| `SIDN` selects the source of SEIP, `hgeip`, `siselect`, `stopei`, ... | 196-210 | **Not done** | needs `SIDN` |
-| The hart computes `msideip` from its interrupt controllers | 249-263 | **Not done** | described only; it is an input |
-| IMSIC address layout | 51-113 | **Not done** | no controller model |
-| APLIC `smsiaddrcfgh` fields DXS and DXW | 126-161 | **Not done** | see below |
+| `msdcfg` 0x74E, with `SIDN` in bits 5:0 | 182-194, smsd 299-334 | **Not done** | Mentorship |
+
+### 3. Configuration constraints
+
+| Requirement | Lines | Status | Where, or scope |
+|---|---|---|---|
+| Domains are numbered from 0, and there are at most 64 | 41-43, 190-194 | Done | `NUM_SUPERVISOR_INTERRUPT_DOMAINS` |
+| `mideleg` bit 14 is writable only with `Smsdia` | 295-296 | Done | `MIDELEG_DELEGATABLE.yaml` |
+| `SIDN` is WLRL: 0 to the highest domain number | 190-192 | **Not done** | Mentorship, with `msdcfg` |
+| `SIDN` may be read-only zero when there is one domain | 193-194 | **Not done** | Mentorship, with `msdcfg` |
+| `GEILEN` may differ between domains | 376-378 | **Not done**: UDB has one value | Modelling |
+
+### 4. Executable semantics
+
+| Requirement | Lines | Status | Where, or scope |
+|---|---|---|---|
+| `mip.MSDEIP` is 1 if `msideip & msideie` is nonzero, and read-only | 300-301 | Done | `mip.yaml` `sw_read()` |
+| `sip.MSDEIP` and `sie.MSDEIE` are zero unless delegated, else aliases | 303-305 | Done | `sip.yaml`, `sie.yaml` |
+| Priority: MSDEI is after MTI and before SEI | 307-312 | Done | `isa/interrupts.idl` |
+| Priority: the rest of the list | 307-312 | **Partly done**, see below | General UDB gap |
+| One internal `hgeip` and `hgeie` for each domain | 222-228 | **Not done**: UDB has one pair | Modelling |
+| The hart computes `msideip` | 249-263 | **Not done**: it is an input | Modelling |
+
+UDB has no code for SGEI, VSEI, VSSI and VSTI in the priority order (it is commented out), and never
+reaches LCOFI when S-mode is on. Neither came with `Smsdia`.
+
+### 5. Blocked by something UDB does not have
+
+| Requirement | Lines | What is missing | Scope |
+|---|---|---|---|
+| `SIDN` selects the source of `mip.SEIP` and `hgeip` | 196-204, 208-210 | The hart's interrupt input names a mode, not a domain | Modelling |
+| `SIDN` and `VGEIN` select what `stopei` and `vstopei` act on | 201-206 | The two CSRs, in review upstream (PR 2936) | Modelling |
+| `SIDN` and `VGEIN` select what `siselect` and `vsiselect` reach | 109-113, 201-206 | Arrays of indirect registers (upstream issue 2525) | Modelling |
+| IMSIC address layout | 51-99 | A controller model; UDB's memory-mapped registers need one fixed address | Modelling |
+| APLIC `smsiaddrcfgh` fields `DXS` and `DXW` | 126-161 | The same | Modelling |
+
+## SIDN, the state of each domain, and `msideip`
+
+- **`SIDN` is not blocked.** UDB already has WLRL fields, such as `mcause.CODE`, and
+  `TRAP_ON_ILLEGAL_WLRL` for what an illegal write does. `msdcfg` belongs to `Smsd`, and `Smsdqosid` has
+  fields in it too (smsd 305-316). The bits of an extension that is not there are read-only zero.
+- **Each domain has its own `hgeip` and `hgeie`.** Software selects a domain with `SIDN` and then writes
+  `hgeie`; the pairs are not saved and restored (a maintainer, in smmtt 319 and 244). With one domain,
+  UDB's one pair is enough. With more, a generated hart would share it between them.
+- **A bit of `msideip` shows its own domain, selected or not** (smmtt 319). It uses `hgeie` so that
+  M-mode is not told about guest interrupt files that the domain ignores (smmtt 244).
+- **In a generated hart, `msideip` can disagree with SEIP**, even with one domain. The interrupt
+  controller signal sets `mip.SEIP`, but nothing sets `msideip` from it. A fix needs an input for each
+  domain, and must know if an APLIC or an IMSIC implements it, because the two rules differ (252-263).
+
+## Scope
+
+The mentorship is "UDB and ISA Explorer coverage for missing supervisor and machine-level extensions"
+(upstream issue 2507, 2026-12-24). Its full description was not published when this was written, so the
+split is a judgment: coverage means the extension, its CSRs, fields and constraints.
+
+- **Mentorship:** `msdcfg.SIDN` and its legal values, in UDB and then in the ISA Explorer.
+- **Modelling, later:** everything in the tables with that scope.
 
 ## Dependencies
 
 The specification states no dependency for `Smsdia`. It does for `Smgeien` (lines 336-338).
 
-- **Smsd, inferred, listed.** `SIDN` is a field of `msdcfg`, and `Smsd` defines `msdcfg`.
+- **Smsd, inferred, listed.** `Smsd` requires `msdcfg`, which holds `SIDN`, and calls the extensions that
+  define its fields "optional supervisor domain extensions" (smsd 9-12).
 - **Smaia, not listed.** Lines 208-210 have rules for a hart whose interrupt controller is an APLIC.
-- **S, inferred, not listed.** The interrupts are supervisor-level, but the text never says so
-  as a requirement. A question for the maintainers.
+  In 2024 a maintainer wrote that `Smsdia` does not require implementing AIA (smmtt 37), about a draft.
+- **S, inferred, not listed.** See question 6.
+
+## Open questions about the specification
+
+1. **SEIP of a domain that is not selected** (line 260). `mip.SEIP` also includes a bit that software
+   writes. Does "the SEIP signal" of a domain include it? smmtt 246 asked something close, and shows
+   no written answer.
+2. **`msideip` with `Smgeien`** (lines 402-425). The exact rule is only for the domain that `SIDN`
+   selects. Does the rule in lines 256-263 stay for the others? UDB's text says so.
+3. **Other interrupt controllers** (lines 39, 252-263). One that is not aware of supervisor domains may
+   be used, but `msideip` is defined only for an APLIC and an IMSIC.
+4. **Reset values.** None is given for `SIDN`, `msideie` or `mie.MSDEIE`.
+5. **`msideie` bits of domains that do not exist** (line 280). The text says only WARL.
+6. **S-mode.** The interrupts are supervisor-level, but no line says that S-mode is required.
 
 ## Decisions that are not in the specification
 
@@ -67,16 +146,14 @@ always have been 0. All of UDB's checks pass with that bug. `sip` now uses `mip.
 The second needs a C++ compiler, GMP and network access, and takes several minutes the first
 time. CI does not run it.
 
-## Left for follow-ups
+## Follow-ups, in order
 
-1. **`msdcfg` with `SIDN`.** The register belongs to `Smsd`, and `Smsdqosid` has fields in it too, so it
-   should come with `Smsd`'s own CSRs, not from here.
-2. **`hgeip` and `hgeie` for each domain**, and the registers `SIDN` selects. They need item 1 and
-   the AIA CSRs, some of which are in review upstream.
-3. **IMSIC and APLIC.** UDB's memory-mapped register schema needs one fixed physical address, and
-   these have a platform-dependent base. No register uses that schema yet.
-4. **`Smgeien`** changes what `msideip` shows. Its `mgeien` CSR describes that in text only.
-5. **ISA Explorer.** Its catalogue has the extension, but not these CSRs or the new parameter.
+1. **`msdcfg` with `SIDN`**, in UDB. `Smsd` is in review upstream (PR 3035) without its CSRs, so this needs
+   coordination before it goes anywhere but this fork.
+2. **The ISA Explorer**, which gets the register from UDB. It already has the four CSRs and the parameter.
+3. **An internal `hgeip` and `hgeie` for each domain**, and an interrupt input for each domain.
+4. **`msideip`** computed from those, and then the `Smgeien` rule for it.
+5. **IMSIC and APLIC**, which need a controller model first.
 
 Found on the way, and not part of `Smsdia`:
 
