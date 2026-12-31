@@ -47,7 +47,7 @@ extension. "Modelling" is what a simulator needs to run it. See [Scope](#scope).
 |---|---|---|---|
 | Domains are numbered from 0, and there are at most 64 | 41-43, 190-194 | Done | `NUM_SUPERVISOR_INTERRUPT_DOMAINS` |
 | `mideleg` bit 14 is writable only with `Smsdia` | 295-296 | Done | `MIDELEG_DELEGATABLE.yaml` |
-| `SIDN` is WLRL: 0 to the highest domain number | 190-192 | Done; a generated hart does not trap, see below | `csr/Smsd/msdcfg.yaml` |
+| `SIDN` is WLRL: 0 to the highest domain number | 190-192 | Done | `csr/Smsd/msdcfg.yaml` |
 | `SIDN` may be read-only zero when there is one domain | 193-194 | Done: it always is | the same |
 | `GEILEN` may differ between domains | 376-378 | **Not done**: UDB has one value | Modelling |
 
@@ -97,10 +97,10 @@ Legal Values") lets an illegal write trap, but does not require it. Without a tr
 anything that depends only on the value written and the value before.
 
 UDB has the parameter `TRAP_ON_ILLEGAL_WLRL` for this, and `SIDN` returns `ILLEGAL_WLRL` like `mcause.CODE`
-does. **The generated C++ hart ignores both.** It cuts the 67-bit marker down to the width of the field,
-so an illegal write stores 0, which for `SIDN` selects domain 0, and never traps. Storing 0 is allowed
-if the hart does not trap. It is wrong when `TRAP_ON_ILLEGAL_WLRL` is true. The fix is in the generator and
-changes every WLRL field, so it is not part of this.
+does. In a generated C++ hart, a CSR instruction that writes an illegal value raises an illegal-instruction
+exception if `TRAP_ON_ILLEGAL_WLRL` is true, and changes neither the CSR nor its destination register. If
+it is false, the hart stores 0, which for `SIDN` selects domain 0. That is UDB's choice, which the ISA
+manual allows.
 
 ## What `Smsd` still lacks
 
@@ -173,10 +173,9 @@ time. CI does not run it.
 ## Follow-ups, in order
 
 1. **The ISA Explorer**, which gets `msdcfg` from UDB. It already has the four CSRs and the parameter.
-2. **Traps for illegal WLRL writes** in the generated hart, for every WLRL field.
-3. **An internal `hgeip` and `hgeie` for each domain**, and an interrupt input for each domain.
-4. **`msideip`** computed from those, and then the `Smgeien` rule for it.
-5. **IMSIC and APLIC**, which need a controller model first.
+2. **An internal `hgeip` and `hgeie` for each domain**, and an interrupt input for each domain.
+3. **`msideip`** computed from those, and then the `Smgeien` rule for it.
+4. **IMSIC and APLIC**, which need a controller model first.
 
 Found on the way, and not part of `Smsdia`:
 

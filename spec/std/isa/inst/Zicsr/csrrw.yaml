@@ -62,10 +62,16 @@ operation(): |
     raise (ExceptionCode::IllegalInstruction, mode(), $encoding);
   }
 
+  XReg initial_csr_value;
   if (xd != 0) {
-    X[xd] = csr_sw_read(csr_handle);
+    initial_csr_value = csr_sw_read(csr_handle);
   }
 
   # writes the value in X[xs1] to the CSR,
   # performing any WARL transformations first
   csr_sw_write(csr_handle, initial_value);
+
+  # after the CSR write, which may raise an exception
+  if (xd != 0) {
+    X[xd] = initial_csr_value;
+  }

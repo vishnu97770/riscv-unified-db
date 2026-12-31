@@ -248,16 +248,18 @@ SMSDIA_TEST("SIDN holds the number of every implemented domain") {
   }
 }
 
-// ISA manual, "Write/Read Only Legal Values (WLRL)": an illegal write may trap, and otherwise the
-// field may read as anything. UDB's harts do not trap; this checks only that they never select a
-// domain that does not exist. See notes/smsdia-audit.md.
-SMSDIA_TEST("an illegal write of SIDN never selects a domain that does not exist") {
+// ISA manual, "Write/Read Only Legal Values (WLRL)": an illegal write may trap, and these harts
+// have TRAP_ON_ILLEGAL_WLRL. sw_write returns false for the CSR instruction to raise the exception.
+// With one domain SIDN is read-only zero instead, so nothing written to it is illegal.
+SMSDIA_TEST("an illegal write of SIDN is rejected and selects no other domain") {
   Machine<TestType> m;
   for (unsigned number = TestType::domains; number < 64; number++) {
     m.write("msdcfg", TestType::domains - 1);
-    m.hart().csr("msdcfg")->sw_write(Bits<64>{number}, Bits<8>{TestType::xlen});
     CAPTURE(number);
-    CHECK(m.read("msdcfg") < TestType::domains);
+    const bool written =
+        m.hart().csr("msdcfg")->sw_write(Bits<64>{number}, Bits<8>{TestType::xlen});
+    CHECK(written == (TestType::domains == 1));
+    CHECK(m.read("msdcfg") == TestType::domains - 1);
   }
 }
 

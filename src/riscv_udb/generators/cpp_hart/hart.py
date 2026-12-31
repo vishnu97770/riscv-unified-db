@@ -151,7 +151,13 @@ return csr_handle;"""
         ret = "void" if write else "PossiblyUnknownBits<64>"
         args = f", const PossiblyUnknownBits<{context.mxlen}>& value" if write else ""
         call = f"csr->second->{action}(" + ("value, " if write else "") + "xlen().to_defined());"
-        call = call if write else "return " + call
+        # False means an illegal write of a WLRL field, with TRAP_ON_ILLEGAL_WLRL.
+        call = (
+            f"if (!{call.removesuffix(';')}) raise(ExceptionCode{{ExceptionCode::IllegalInstruction}}, "
+            f"mode(), Bits<{context.largest_encoding}>{{m_cur_inst ? m_cur_inst->encoding() : 0x13}});"
+            if write
+            else "return " + call
+        )
         alternative = (
             f"""
 auto csr = m_csr_indirect_addr_map.find(std::make_tuple(csr_handle.mode, csr_handle.address.to_defined(), csr_handle.indirect_slot.to_defined()));
