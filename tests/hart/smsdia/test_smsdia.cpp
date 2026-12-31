@@ -7,6 +7,7 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -24,6 +25,9 @@ namespace {
   constexpr uint64_t kAll = ~uint64_t{0};
   constexpr unsigned kMsi = 3, kMti = 7, kSei = 9, kMei = 11, kMsdei = 14;
   constexpr uint64_t bit(unsigned n) { return uint64_t{1} << n; }
+  constexpr uint64_t kProgram = 0x80000000, kHandler = 0x80000100, kUser = 0x80000200;
+  constexpr uint32_t kNop = 0x13, kMret = 0x30200073;
+  constexpr uint32_t kCsrsMieX6 = 0x304 << 20 | 6 << 15 | 2 << 12 | 0x73;
 
   template <template <typename> class HartType, unsigned Xlen, unsigned Domains>
   struct Target {
@@ -89,6 +93,27 @@ namespace {
       const auto [code, destination] = m_hart->choose_interrupt();
       return fmt::format("{} in {}", static_cast<unsigned>(code.value()),
                          destination == PrivilegeMode{PrivilegeMode::M} ? "M" : "S");
+    }
+
+    // Fetches and executes one instruction at `pc`, or takes an interrupt and executes the first
+    // instruction of its handler. Nothing here asks the hart to look for interrupts.
+    void run(uint64_t pc, uint32_t instruction, uint64_t x6 = 0) {
+      m_soc.write_physical_memory_32(kHandler, kNop);
+      m_soc.write_physical_memory_32(pc, instruction);
+      m_hart->set_pc(pc);
+      m_hart->set_xreg(6, x6);
+      m_hart->run_one();
+    }
+    void run_next() { m_hart->run_one(); }
+    // Enables MSDEI for M-mode, and executes an mret to U-mode.
+    void return_to_user() {
+      write("mideleg", 0);
+      write("mie", bit(kMsdei));
+      write("mtvec", kHandler);
+      write("mepc", kUser);
+      write("mstatus", 0);  // MPP is U
+      m_soc.write_physical_memory_32(kUser, kNop);
+      run(kProgram, kMret);
     }
 
     typename T::Hart& hart() { return *m_hart; }
@@ -236,6 +261,58 @@ SMSDIA_TEST("MSDEI is taken in the mode that mideleg selects") {
 
   m.write("mie", bit(kSei));
   CHECK(m.taken_in(supervisor) == "9 in S");
+}
+
+// The tests above ask the hart to look for interrupts. These run instructions instead.
+SMSDIA_TEST("a program that returns to U-mode takes a pending MSDEI") {
+  const bool enabled = GENERATE(true, false);
+  CAPTURE(enabled);
+  Machine<TestType> m;
+  m.enable_domains(enabled ? 1 : 0);
+  m.set_pending_domains(1);
+  m.return_to_user();
+  REQUIRE(m.hart().mode() == PrivilegeMode{PrivilegeMode::U});
+  REQUIRE(m.hart().pc() == kUser);
+  CHECK(m.hart().pending_and_enabled_interrupts.get() == (enabled ? bit(kMsdei) : 0));
+  if (!enabled) return;
+  m.run_next();
+  CHECK(m.hart().mode() == PrivilegeMode{PrivilegeMode::M});
+  CHECK(m.read("mcause") == (bit(TestType::xlen - 1) | kMsdei));
+  CHECK(m.read("mepc") == kUser);
+}
+
+// The two tests below fail today, because of defects in UDB's hart that are not in Smsdia.
+// tests/hart/README.md describes them. !shouldfail makes CI red when a defect is fixed, so that the
+// tag can go. Only the last check of each may fail: if the program did not run as intended, the
+// test passes, which the tag reports as an error.
+#define KNOWN_DEFECT_TEST(name) \
+  TEMPLATE_TEST_CASE(name, "[smsdia][!shouldfail]", Rv32D33, Rv32D64, Rv64D1, Rv64D64)
+
+// mtvec.yaml: "When Direct, all synchronous exceptions and asynchronous interrupts jump to"
+// mtvec.BASE. The hart runs the interrupted instruction instead, now in M-mode.
+KNOWN_DEFECT_TEST("the hart runs the handler when it takes MSDEI") {
+  Machine<TestType> m;
+  m.enable_domains(1);
+  m.set_pending_domains(1);
+  m.return_to_user();
+  m.run_next();
+  if (m.read("mcause") != (bit(TestType::xlen - 1) | kMsdei) || m.read("mepc") != kUser) return;
+  CHECK(m.hart().pc() == kHandler + 4);
+}
+
+// ISA manual, machine.adoc: the conditions for an interrupt "must also be evaluated immediately
+// following the execution of an xRET instruction or an explicit write to a CSR on which these
+// interrupt trap conditions expressly depend (including mip, mie, mstatus, and mideleg)."
+KNOWN_DEFECT_TEST("the hart looks for interrupts after a write to mie") {
+  Machine<TestType> m;
+  m.enable_domains(1);
+  m.set_pending_domains(1);
+  m.write("mideleg", 0);
+  m.write("mie", 0);
+  m.write("mstatus", bit(3));  // MIE
+  m.run(kProgram, kCsrsMieX6, bit(kMsdei));
+  if (m.hart().pc() != kProgram + 4 || m.read("mie") != bit(kMsdei) || !m.msdei("mip")) return;
+  CHECK(m.hart().pending_and_enabled_interrupts.get() == bit(kMsdei));
 }
 
 // "The `SIDN` field is a WLRL field where the only legal values are between 0 and the maximum

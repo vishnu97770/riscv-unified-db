@@ -1,0 +1,91 @@
+# Copyright (c) V Vishnu
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+# Generate C++ harts for the extensions in tests/hart, and test their behavior.
+# tests/hart/README.md says what these tests prove, and what they bypass.
+name: Extension harts
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  # By hand, it also runs the tests on the code before a fix, where they must fail.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harts:
+    name: Harts (${{ matrix.suite }})
+    # The image and compiler of the native jobs in regress.yml.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      RESULTS: ${{ github.workspace }}/gen/hart-results
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [smgeien, smsdia]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install native packages
+        run: >-
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends
+          g++-14 libgmp-dev
+      - uses: ./.github/actions/mise-setup
+      - name: Generate, build and test the harts
+        shell: bash
+        run: |
+          mkdir -p "$RESULTS"
+          mise exec -- tests/hart/${{ matrix.suite }}/run.sh \
+            --reporter console --reporter "JUnit::out=$RESULTS/${{ matrix.suite }}.xml" \
+            2>&1 | tee "$RESULTS/${{ matrix.suite }}.log"
+      - name: Report what ran
+        if: always()
+        shell: bash
+        run: |
+          python3 tests/hart/report.py ${{ matrix.suite }} "$RESULTS/${{ matrix.suite }}.xml" |
+            tee "$RESULTS/${{ matrix.suite }}.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: hart-results-${{ matrix.suite }}
+          path: ${{ env.RESULTS }}
+          retention-days: 30
+
+  before-fix:
+    name: The tests fail before the GEILEN fix
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install native packages
+        run: >-
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends
+          g++-14 libgmp-dev
+      - uses: ./.github/actions/mise-setup
+      - run: mise exec -- tests/hart/before-fix.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: hart-results-before-fix
+          path: gen/hart-results
+          retention-days: 30

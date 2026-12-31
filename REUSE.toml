@@ -10,6 +10,11 @@ path = ["tests/python/generators/data/cpp_hart/**"]
 SPDX-FileCopyrightText = "Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries."
 SPDX-License-Identifier = "BSD-3-Clause-Clear"
 
+[[annotations]]
+path = ["tests/hart/*/unsupported.txt"]
+SPDX-FileCopyrightText = "Copyright (c) V Vishnu"
+SPDX-License-Identifier = "BSD-3-Clause-Clear"
+
 # For original UDB code
 [[annotations]]
 path = [
