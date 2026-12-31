@@ -12,21 +12,38 @@ Line numbers below are in that file.
 **UDB does not fully support `Smgeien`.** It has the `mgeien` register and the effect of `mgeien`
 on `hgeip` and `hgeie`, for one supervisor interrupt domain. The rest is listed below.
 
-## Coverage
+## Requirement matrix
 
-| Requirement | Lines | Status | Where |
-|---|---|---|---|
-| Depends on `Smsdia`, `Smaia` and `H` | 336-338 | Done | `ext/Smgeien.yaml` |
-| `mgeien` 0x74D: MXLEN bits, `A` is bit 0, `GIF` is the rest | 341-365 | Done | `csr/Smgeien/mgeien.yaml` |
-| Bits `MGEILEN:1` writable, the others read-only zero | 376-379 | Done | the same |
-| `MGEILEN` is the largest `GEILEN` of all domains | 376-378 | Done, as far as UDB knows `GEILEN` | `param/MGEILEN.yaml` |
-| `hgeip` shows only the files enabled in `mgeien`, up to `GEILEN` | 387-389 | Done for one domain | `csr/H/hgeip.yaml` |
-| `hgeie` reads and writes only those files | 391-393 | Done for one domain | `csr/H/hgeie.yaml` |
-| `msideip` depends on `mgeien.A` and `mgeien.GIF` | 402-425 | **Text only** | `msideip.yaml`, `mgeien.yaml` |
-| Bit 9 of `mvien` must be writable | 339 | **Not done** | UDB has no `mvien` |
-| `vsiselect`, `vsireg` and `vstopei` depend on `mgeien` | 395-400 | **Not done** | see below |
-| `msdcfg.SIDN` selects the domain `mgeien` applies to | 373-374 | **Not done** | UDB has `SIDN`, but one pair of `hgeip` and `hgeie` |
-| `Ssgeien`: guest interrupts may have gaps in `hgeip` and `hgeie` | 381-383, 427-439 | **Not done** | not in UDB |
+Every normative statement of the `Smgeien` section, in its order. "Hart" is a test in generated
+C++ harts, in `tests/hart/smgeien/test_smgeien.cpp`. "Data" is a test of the definitions and of legal
+configurations, in `tests/python/architecture/test_smgeien.py`; it says nothing about behavior.
+
+| # | Requirement | Lines | Status | In UDB | Evidence |
+|---|---|---|---|---|---|
+| 1 | Depends on `Smsdia` | 336 | Done | `ext/Smgeien.yaml` | Data: `test_each_dependency_is_required` |
+| 2 | Depends on `Smaia` and `H` | 338 | Done | the same | the same |
+| 3 | Bit 9 of `mvien` must be writable | 339 | **Blocked** | no `mvien` | none. In review upstream, PR 3086 |
+| 4 | `mgeien` is an MXLEN-bit WARL register at 0x74D; `A` is bit 0, `GIF` the rest | 341-365 | Done | `csr/Smgeien/mgeien.yaml` | Data: `test_mgeien_identity_and_fields` |
+| 5 | `MGEILEN` is the largest `GEILEN` of all domains | 376-378 | Done, as far as UDB knows `GEILEN` | `param/MGEILEN.yaml` | Data: `test_mgeilen_is_not_below_geilen`, `test_one_domain_has_the_maximum_geilen` |
+| 6 | Bits `MGEILEN:1` are writable, and the rest of `GIF` is read-only zero | 378-379 | Done | `mgeien.yaml` | Hart: "mgeien holds A and bits MGEILEN:1, and no other" |
+| 7 | A bit of `GIF` enables a file of the domain that `msdcfg.SIDN` selects | 372-374 | **One domain only** | one pair of `hgeip` and `hgeie` | Hart, for the current domain. No test changes `SIDN` |
+| 8 | `hgeip` shows bits `GEILEN:1` that `mgeien` enables, and zero elsewhere | 387-389 | Done for one domain | `csr/H/hgeip.yaml` | Hart: "hgeip shows only the files that mgeien gives access to", "guest interrupt files above GEILEN are not visible" |
+| 9 | `hgeie` reads and writes those bits, and is read-only zero elsewhere | 391-393 | Done for one domain | `csr/H/hgeie.yaml` | Hart: "hgeie reads and writes only [...]", "hidden enables survive every change of mgeien" |
+| 10 | `vsiselect`, `vsireg` and `vstopei` act on the file that `VGEIN` selects, if `mgeien` enables it | 395-400 | **Blocked** | no IMSIC; `vstopei` in review upstream, PR 2936 | none |
+| 11 | `mgeien.A` and the complement of `mgeien` decide bit `SIDN` of `msideip` | 402-425 | **Text only** | `msideip.yaml`, `mgeien.yaml` | none. Hart tests set `msideip` from outside |
+| 12 | The other bits of `msideip` follow their own domain | 409-411 | **Not done** | the state of other domains is not in UDB | none |
+| 13 | `Ssgeien`: the supervisor-level part, where implemented files may have gaps | 381-383, 427-439 | **Not done** | not in UDB | none |
+
+Two rules of the H extension (`hypervisor.adoc`) use the visible `hgeip`, so `mgeien` changes their result:
+
+| # | Requirement | Status | In UDB | Evidence |
+|---|---|---|---|---|
+| H1 | `hip.SGEIP` is 1 if and only if `hgeip` AND `hgeie` is nonzero | Done | `csr/H/hip.yaml` | Hart: "a file that mgeien hides does not make SGEIP pending" |
+| H2 | `hip.VSEIP` includes the bit of `hgeip` that `hstatus.VGEIN` selects | Done | `csr/H/hip.yaml` | Hart: "VSEIP includes the file that VGEIN selects, unless mgeien hides it" |
+
+**None of this shows a guest interrupt being taken.** The tests read the pending bits. `mip.SGEIP` and
+`mip.VSEIP` do not follow `hip`, and the hart decides from `mip`, so an interrupt from a guest interrupt
+file never reaches the hart. Interrupts of more than one domain are not demonstrated at all.
 
 ## Parameters
 
@@ -41,7 +58,8 @@ on `hgeip` and `hgeie`, for one supervisor interrupt domain. The rest is listed 
 - It gives no reset value for `mgeien`, so `A` and the writable bits of `GIF` are `UNDEFINED_LEGAL`.
 - A write to `hgeie` keeps the enables that `mgeien` hides. The text says that the visible bits are
   aliases of an internal register, and that the others are read-only zero, so a write cannot reach them.
-- `hip.SGEIP` uses the visible `hgeip` and `hgeie`. The H extension defines it from those two CSRs.
+- `hip.SGEIP` uses the visible `hgeip` and `hgeie`, and `hip.VSEIP` the visible `hgeip`. The H extension
+  defines them from those CSRs.
 - UDB's one stored `hgeip` and `hgeie` stand for the internal pair of the current domain.
 
 ## Files above GEILEN
@@ -87,6 +105,7 @@ as reading a single field already did.
 
 `hvip` has no defined reset value either, and `hip` compares its bits. A generated hart therefore stops if
 software reads `hip` before it writes `hvip`. This was so before `Smgeien`; the SGEIP test writes `hvip` first.
+`hstatus.VGEIN` has no defined reset value either. `hip` reads it only while a guest interrupt is pending.
 
 The hart tests need a C++ compiler, GMP and network access, and take several minutes. CI runs them in
 `extension-harts.yml`. `tests/hart/README.md` says what they prove and what they bypass.
@@ -107,5 +126,5 @@ interrupt file, hidden or not.
 Found on the way, and not part of `Smgeien`:
 
 - `mip.SGEIP` is a stored bit that nothing sets, while `hip.SGEIP` is computed.
-- `hip.VSEIP` does not include the bit of `hgeip` that `hstatus.VGEIN` selects, as the H extension
-  requires. Once it does, it should use the visible `hgeip`, so that a hidden file cannot set it.
+- `mip.VSEIP` is stored too, and `vsip.SEIP` reads the stored `hip.VSEIP`, which is always 0. Neither
+  follows the computed `hip.VSEIP`. Upstream PR 2919 is changing these fields.

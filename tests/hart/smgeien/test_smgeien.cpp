@@ -23,7 +23,7 @@ namespace {
 
   using Soc = IssSocModel;
   constexpr uint64_t kAll = ~uint64_t{0};
-  constexpr uint64_t kA = 1, kSgei = uint64_t{1} << 12;
+  constexpr uint64_t kA = 1, kSgei = uint64_t{1} << 12, kVsei = uint64_t{1} << 10;
   constexpr uint64_t bit(unsigned n) { return uint64_t{1} << n; }
   // Bits count:1, one for each guest interrupt file.
   constexpr uint64_t files(unsigned count) { return count == 63 ? ~kA : bit(count + 1) - 2; }
@@ -91,6 +91,10 @@ namespace {
     // The guest interrupt files are outside the hart; this is their input to it.
     void set_pending(uint64_t pending) {
       m_hart->_csrContainer().hgeip.GEI_PENDING()._hw_write(Bits<T::xlen - 1>{pending >> 1});
+    }
+    // hstatus.VGEIN. A write of the whole register needs fields that have no defined value yet.
+    void select_file(unsigned file) {
+      m_hart->_csrContainer().hstatus.VGEIN()._hw_write(Bits<6>{file});
     }
 
    private:
@@ -175,8 +179,9 @@ SMGEIEN_TEST("hgeie reads and writes only the files that mgeien gives access to"
 // hgeie is nonzero in any bit", and those CSRs show only the accessible files.
 SMGEIEN_TEST("a file that mgeien hides does not make SGEIP pending") {
   Machine<TestType> m;
-  // hip also reads hvip, which has no defined value until software writes it.
+  // hip also reads hvip and hstatus.VGEIN, which have no defined value until software writes them.
   m.write("hvip", 0);
+  m.select_file(0);
   m.write("mgeien", kAll);
   m.write("hgeie", kAll);
   CHECK((m.read("hip") & kSgei) == 0);
@@ -187,6 +192,37 @@ SMGEIEN_TEST("a file that mgeien hides does not make SGEIP pending") {
     CHECK((m.read("hip") & kSgei) != 0);
     m.write("mgeien", kAll & ~bit(file));
     CHECK((m.read("hip") & kSgei) == 0);
+  }
+}
+
+// Hypervisor extension: VSEIP in hip "is the logical-OR of [...] bit VSEIP of `hvip`; the bit of
+// `hgeip` selected by `hstatus`.VGEIN; and any other platform-specific external interrupt signal
+// directed to VS-level."
+SMGEIEN_TEST("VSEIP includes the file that VGEIN selects, unless mgeien hides it") {
+  Machine<TestType> m;
+  m.write("hvip", 0);
+  m.write("mgeien", kAll);
+  m.write("hgeie", 0);  // VSEIP does not depend on it, but SGEIP does
+  // VGEIN 0 selects no file.
+  m.select_file(0);
+  m.set_pending(TestType::implemented);
+  CHECK((m.read("hip") & kVsei) == 0);
+  for (unsigned file = 1; file <= TestType::geilen; ++file) {
+    CAPTURE(file);
+    m.select_file(file);
+    m.write("mgeien", kAll);
+    m.set_pending(bit(file));
+    CHECK((m.read("hip") & kVsei) != 0);
+    // The other files do not matter.
+    m.set_pending(TestType::implemented & ~bit(file));
+    CHECK((m.read("hip") & kVsei) == 0);
+    m.set_pending(bit(file));
+    m.write("mgeien", kAll & ~bit(file));
+    CHECK((m.read("hip") & kVsei) == 0);
+    // hvip.VSEIP does not depend on the file.
+    m.write("hvip", kVsei);
+    CHECK((m.read("hip") & kVsei) != 0);
+    m.write("hvip", 0);
   }
 }
 

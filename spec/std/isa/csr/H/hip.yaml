@@ -25,9 +25,16 @@ sw_read(): |
     res[12] = 1'b1;
   }
 
-  # VSEIP: logical OR of hvip.VSEIP and platform-specific sources
+  # VSEIP: logical OR of hvip.VSEIP, the bit of hgeip that hstatus.VGEIN selects, and
+  # platform-specific sources. Bit 0 of hgeip is always 0, so VGEIN 0 selects nothing.
   if (CSR[hvip].VSEIP == 1'b1) {
     res[10] = 1'b1;
+  }
+  Bits<MXLEN> pending_files = CSR[hgeip].sw_read();
+  if (pending_files != 0) {
+    if (((pending_files >> CSR[hstatus].VGEIN) & 1) == 1) {
+      res[10] = 1'b1;
+    }
   }
 
   # VSTIP: logical OR of hvip.VSTIP and vstimecmp comparison (if Sstc)
