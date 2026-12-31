@@ -88,7 +88,8 @@ as reading a single field already did.
 `hvip` has no defined reset value either, and `hip` compares its bits. A generated hart therefore stops if
 software reads `hip` before it writes `hvip`. This was so before `Smgeien`; the SGEIP test writes `hvip` first.
 
-The hart tests need a C++ compiler, GMP and network access, and take several minutes. CI does not run them.
+The hart tests need a C++ compiler, GMP and network access, and take several minutes. CI runs them in
+`extension-harts.yml`. `tests/hart/README.md` says what they prove and what they bypass.
 
 ## Follow-ups, in order
 

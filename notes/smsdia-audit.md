@@ -168,7 +168,8 @@ always have been 0. All of UDB's checks pass with that bug. `sip` now uses `mip.
 | Behavior, in generated C++ harts: RV32 with 33 and 64 domains, RV64 with 1 and 64, and with `Smsd` alone | `mise exec -- tests/hart/smsdia/run.sh` |
 
 The last needs a C++ compiler, GMP and network access, and takes several minutes the first
-time. CI does not run it.
+time. CI runs it in `extension-harts.yml`. `tests/hart/README.md` says what it proves and
+what it bypasses.
 
 ## Follow-ups, in order
 
