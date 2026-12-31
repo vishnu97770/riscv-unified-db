@@ -25,7 +25,7 @@ on `hgeip` and `hgeie`, for one supervisor interrupt domain. The rest is listed 
 | `msideip` depends on `mgeien.A` and `mgeien.GIF` | 402-425 | **Text only** | `msideip.yaml`, `mgeien.yaml` |
 | Bit 9 of `mvien` must be writable | 339 | **Not done** | UDB has no `mvien` |
 | `vsiselect`, `vsireg` and `vstopei` depend on `mgeien` | 395-400 | **Not done** | see below |
-| `msdcfg.SIDN` selects the domain `mgeien` applies to | 373-374 | **Not done** | UDB has no `msdcfg` |
+| `msdcfg.SIDN` selects the domain `mgeien` applies to | 373-374 | **Not done** | UDB has `SIDN`, but one pair of `hgeip` and `hgeie` |
 | `Ssgeien`: guest interrupts may have gaps in `hgeip` and `hgeie` | 381-383, 427-439 | **Not done** | not in UDB |
 
 ## Parameters
@@ -95,7 +95,7 @@ The hart tests need a C++ compiler, GMP and network access, and take several min
 1. **`mvien`**, in review upstream (PR 3086) with a parameter for its writable bits. Then `Smgeien` can
    require bit 9 to be writable.
 2. **`vstopei`**, in review upstream (PR 2936).
-3. **`msdcfg.SIDN`** with `Smsd`'s CSRs, and an internal `hgeip` and `hgeie` for each domain.
+3. **An internal `hgeip` and `hgeie` for each domain**, selected by `msdcfg.SIDN`.
 4. **`msideip`** computed from those, `mip.SEIP`, `mideleg` and `mgeien`.
 5. **Guest interrupt files**, so that `vsiselect`, `vsireg` and `vstopei` can act on the one that
    `hstatus.VGEIN` selects, or on none if `mgeien` hides it. UDB has no model of an IMSIC.
