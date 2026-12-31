@@ -10,6 +10,7 @@ its CSRs and interrupts behave in them.
 
 ```bash
 mise exec -- tests/hart/smgeien/run.sh
+mise exec -- tests/hart/smijt/run.sh
 mise exec -- tests/hart/smsdia/run.sh "MSDEI*"   # arguments go to the Catch2 test program
 ```
 
@@ -57,6 +58,9 @@ They are recorded here, and not fixed:
 result, with the tag `!shouldfail`. They count as passed while the defects are there, and
 turn CI red once one is fixed. Another test shows the part that works: after a return to
 U-mode, the hart finds the interrupt, and sets the mode, `mcause` and `mepc`.
+
+The Smijt tests have one of their own: with `mtvec.MODE` 3, the hart does not read the
+jump table. That test passes only once the hart reads the table and defect 1 is fixed.
 
 ## Does a test catch the bug it is for?
 

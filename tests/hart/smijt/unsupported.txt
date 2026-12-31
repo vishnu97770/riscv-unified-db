@@ -1,0 +1,4 @@
+the jump through the table: UDB does not read the table when it takes an interrupt. A test that is expected to fail records this
+the pending bit that the jump clears, and a fault while the table is read
+`sijt` and mode 3 of `stvec`: UDB has no Ssijt
+bit 53 (ACLIC) of `mstateen0`: it controls access to `sijt`, not to `mijt`

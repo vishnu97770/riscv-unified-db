@@ -5,7 +5,7 @@
 
 Quotations are from src/aclic.adoc in riscv/riscv-fast-interrupt at the v0.21 tag, section
 "Support for interrupt jump table (Smijt, Ssijt)". These tests check the data and the legal
-configurations. The model does not take an interrupt through the table, so that is not tested.
+configurations. tests/hart/smijt tests the behavior in generated harts.
 """
 
 from __future__ import annotations
