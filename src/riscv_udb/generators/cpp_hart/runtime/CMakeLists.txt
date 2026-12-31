@@ -281,6 +281,16 @@ target_compile_definitions(test_regfile PRIVATE
   UDB_RV64_RISCV_TESTS_CFG="${UDB_ROOT}/cfgs/rv64-riscv-tests.yaml"
 )
 
+add_executable(test_wlrl
+  ${CMAKE_SOURCE_DIR}/test/test_wlrl.cpp
+  ${CMAKE_SOURCE_DIR}/src/NotificationHandler.cpp
+)
+target_include_directories(test_wlrl PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_wlrl PRIVATE hart Catch2::Catch2WithMain)
+target_compile_definitions(test_wlrl PRIVATE
+  UDB_RV64_RISCV_TESTS_CFG="${UDB_ROOT}/cfgs/rv64-riscv-tests.yaml"
+)
+
 # add_executable(test_decode
 #   ${CMAKE_SOURCE_DIR}/test/test_decode.cpp
 # )
@@ -292,6 +302,7 @@ include(Catch)
 catch_discover_tests(test_bits_directed EXTRA_ARGS --rng-seed=1234)
 catch_discover_tests(test_regfile)
 catch_discover_tests(test_util)
+catch_discover_tests(test_wlrl)
 
 catch_discover_tests(test_softfloat_fp)
 

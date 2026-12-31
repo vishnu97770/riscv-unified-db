@@ -420,6 +420,9 @@ Writes +value+ to +csr+, applying an WARL transformations first.
 
 Uses the sw_write(...) functions of CSR field definitions.
 
+If one of them returns ILLEGAL_WLRL and TRAP_ON_ILLEGAL_WLRL is true, raises an
+IllegalInstruction exception and leaves +csr+ unchanged.
+
 
 [cols="1,4"]
 |===

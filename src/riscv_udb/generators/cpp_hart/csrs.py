@@ -447,7 +447,9 @@ def _csr_impl(context, record, csr, fields):
         return "\n".join(out)
 
     def sw_write(base):
-        out = [f"View<{base}> csr_value(value);"]
+        # Decide every WLRL field before changing any, so that an illegal write that
+        # traps leaves the whole register as it was.
+        checks, out = [], []
         for field in fields:
             if not field.defined_in_base(base):
                 continue
@@ -463,12 +465,23 @@ def _csr_impl(context, record, csr, fields):
                     body.ast,
                     f"PossiblyUnknownBits<{field.width(base)}>(csr_value.{field.name})",
                 )
+                source = record["fields"][field.name]["sw_write(csr_value)"]
+                if "ILLEGAL_WLRL" in source:
+                    # Wide enough for ILLEGAL_WLRL, which sets bit 66 and is otherwise 0.
+                    checks.append(
+                        f"const auto wlrl_{field.name} = [this, &csr_value = std::as_const(csr_value)]() -> PossiblyUnknownBits<67> {{\n{lambda_body}\n}}();\n"
+                        f"if (wlrl_{field.name}.template extract<66, 66>() == 1_b && m_parent->params().TRAP_ON_ILLEGAL_WLRL.value()) return false;"
+                    )
+                    out.append(
+                        f"m_{field.name}._hw_write(PossiblyUnknownBits<{field.width(base)}>(wlrl_{field.name}){extra});"
+                    )
+                    continue
                 out.append(
                     f"{{ auto wr_val = [this, &csr_value = std::as_const(csr_value)]() -> PossiblyUnknownBits<{field.width(base)}> {{\n{lambda_body}\n}}(); m_{field.name}._hw_write(wr_val{extra}); }}"
                 )
             else:
                 out.append(f"m_{field.name}._hw_write(csr_value.{field.name}{extra});")
-        return "\n".join(out)
+        return "\n".join([f"View<{base}> csr_value(value);", *checks, *out])
 
     # ``_sw_read`` returns ``ValueType`` on every path. ``_branch`` for
     # multi-xlen CSRs emits an ``if (xlen == 32_b) {...} else if (xlen == 64_b)
