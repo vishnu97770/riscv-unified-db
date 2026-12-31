@@ -68,7 +68,23 @@ timer is interrupt 7, so its entry is at `0x80001000 - 7 × 8 = 0x80000FC8`.
   same spec, uses the same number (PR 2921). I first used `0.21.0`, which was wrong.
 
 There is also an older draft in the official repo, PR 2777, that covers Smijt from spec
-v0.20. I wrote mine from v0.21, and added mode 3 and the two parameters.
+v0.20. I wrote mine from v0.21, and added mode 3 and the two parameters. That draft has
+more than mine: `sijt` with Ssijt, and Smehv and Ssehv. It was there first, so mine is a
+study in my fork and not a replacement.
+
+### Does Smijt need another extension?
+
+No. The spec says so by what it leaves out: of the extensions in this document, it gives a
+dependency to Smehv, which needs Smijt, and none to Smijt.
+
+It does mention Smstateen: "If the Smstateen extension is implemented, then the bit 53
+(ACLIC) in `mstateen0` is implemented." This is a condition, not a dependency. A chip can
+have Smijt without Smstateen. The bit also isn't Smijt's own: the same sentence is in the
+sections on the ACLIC itself, Smnip and Smcsps, so one bit covers all of them. And it
+controls access to `sijt` from S-mode, not to `mijt`, which only M-mode can reach.
+
+UDB's `mstateen0` doesn't have bit 53. It belongs with the first of these extensions that
+has a register S-mode can use, such as Ssijt, so I didn't add it here.
 
 ## How I tested it
 
@@ -77,7 +93,22 @@ v0.20. I wrote mine from v0.21, and added mode 3 and the two parameters.
 | Full UDB test suite | 2951 passed, 1 skipped, the same as without my change |
 | 7 valid configurations | Accepted |
 | 8 wrong ones, such as mode 3 without Smijt or an alignment of 32 | Rejected |
-| Values written to `mijt` and `mtvec` | Match the spec |
+| Behavior in generated C++ harts, RV32 and RV64: `mise exec -- tests/hart/smijt/run.sh` | See below |
+
+An earlier version of this table said that values written to `mijt` and `mtvec` "match the
+spec". No test in the repository showed that. The hart tests now do, and they say what
+UDB does not do yet:
+
+| Behavior | Status |
+|---|---|
+| `mijt.BASE` keeps the bits from the alignment up, and the others read as zero | Tested in harts |
+| `mijt.SHAMT` holds every legal value. After an illegal one UDB leaves the value open, as the spec does | Tested in harts |
+| With one legal `SHAMT` value the field is read-only. An illegal write used to make it undefined; the hart tests found that | Fixed, tested in harts |
+| A CSR instruction reads and writes `mijt`. Without Smijt it is an illegal instruction | Tested in harts |
+| `mtvec.MODE` can be 3 with Smijt, and cannot without it | Tested in harts |
+| An exception in mode 3 goes to `mtvec.BASE` | Tested in harts |
+| **An interrupt in mode 3 jumps through the table** | **UDB does not do this.** A test that is expected to fail records it, and turns CI red once it works |
+| The hart clears the pending bit, and handles a failed read of the table | Not in UDB, not tested |
 
 ## Smijt in the ISA Explorer
 
@@ -118,7 +149,9 @@ Open <http://localhost:8080/?cfg=1;a:RV64I,Smijt>, go to "Parameters" and search
 ## What is left
 
 - [ ] Describe the jump itself in IDL: reading the table, checking the lowest bit, and
-      what happens if the read fails. Until then, UDB's simulator can't use mode 3
+      what happens if the read fails. Until then, UDB's simulator can't use mode 3: an
+      interrupt sets `mcause` and `mepc`, but the PC doesn't move
+- [ ] Bit 53 of `mstateen0`, together with `sijt`
 - [ ] Add `Smehv`, which uses the same register to speed up exceptions too
 
 ## What I learned

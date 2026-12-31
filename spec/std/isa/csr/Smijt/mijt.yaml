@@ -51,4 +51,8 @@ fields:
     reset_value(): |
       return ($array_size(MIJT_SHAMT_LEGAL_VALUES) == 1) ? MIJT_SHAMT_LEGAL_VALUES[0] : UNDEFINED_LEGAL;
     sw_write(csr_value): |
+      if ($array_size(MIJT_SHAMT_LEGAL_VALUES) == 1) {
+        # read-only, so an illegal write changes nothing
+        return MIJT_SHAMT_LEGAL_VALUES[0];
+      }
       return $array_includes?(MIJT_SHAMT_LEGAL_VALUES, csr_value.SHAMT) ? csr_value.SHAMT : UNDEFINED_LEGAL_DETERMINISTIC;
