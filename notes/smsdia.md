@@ -147,7 +147,7 @@ to Core" and click it. Smsd and Sm appear next to it with a lock.
 - [x] Add Smsd to the ISA Explorer in my fork
 - [ ] Open an issue for the missing Smsd entry in the official ISA Explorer
 - [x] Add the `msideip`/`msideie` CSRs and MSDEI to UDB ([audit](smsdia-audit.md))
-- [ ] Add `SIDN`, once UDB has the `msdcfg` CSR
+- [x] Add the `msdcfg` CSR with `SIDN` to UDB
 
 ## What I learned
 

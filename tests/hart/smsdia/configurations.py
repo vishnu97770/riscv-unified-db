@@ -24,11 +24,19 @@ CONFIGURATIONS = {
 
 output = Path(sys.argv[1])
 output.mkdir(parents=True, exist_ok=True)
-for name, (xlen, domains) in CONFIGURATIONS.items():
-    data = configuration(xlen, domains=domains, delegatable={SEI, MSDEI}).to_dict()
+CHOSEN = {
+    name: configuration(xlen, domains=domains, delegatable={SEI, MSDEI})
+    for name, (xlen, domains) in CONFIGURATIONS.items()
+}
+# Smsd alone: msdcfg is there, and SIDN is not.
+CHOSEN["rv64-smsd"] = configuration(
+    64, smsdia=False, delegatable={SEI}, extensions=[["Smsd", "0.9.0"]]
+)
+for name, chosen in CHOSEN.items():
+    data = chosen.to_dict()
     data["name"] = name
     data["params"]["SEI_INTR_IMPL"] = True
-    if xlen == 32:
+    if name.startswith("rv32"):
         # The generated RV32 hart does not compile with the 34 bits this configuration has.
         data["params"]["PHYS_ADDR_WIDTH"] = 32
     (output / f"{name}.yaml").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
 // Behavior of Smsdia in the generated harts. Quotations are from
-// modules/ROOT/pages/smsdia.adoc in riscv/riscv-smmtt at the v0.9 tag.
+// modules/ROOT/pages/smsdia.adoc in riscv/riscv-smmtt at the v0.9 tag, or from smsd.adoc
+// there where that is said.
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -29,13 +30,16 @@ namespace {
     using Hart = HartType<Soc>;
     static constexpr unsigned xlen = Xlen, domains = Domains;
     static constexpr uint64_t implemented = Domains == 64 ? kAll : bit(Domains % 64) - 1;
-    static std::string name() { return fmt::format("rv{}-d{}", Xlen, Domains); }
+    static std::string name() {
+      return Domains == 0 ? fmt::format("rv{}-smsd", Xlen) : fmt::format("rv{}-d{}", Xlen, Domains);
+    }
   };
 
   using Rv32D33 = Target<Rv32D33_Hart, 32, 33>;
   using Rv32D64 = Target<Rv32D64_Hart, 32, 64>;
   using Rv64D1 = Target<Rv64D1_Hart, 64, 1>;
   using Rv64D64 = Target<Rv64D64_Hart, 64, 64>;
+  using Rv64Smsd = Target<Rv64Smsd_Hart, 64, 0>;  // without Smsdia
 
   template <typename T>
   class Machine {
@@ -232,4 +236,51 @@ SMSDIA_TEST("MSDEI is taken in the mode that mideleg selects") {
 
   m.write("mie", bit(kSei));
   CHECK(m.taken_in(supervisor) == "9 in S");
+}
+
+// "The `SIDN` field is a WLRL field where the only legal values are between 0 and the maximum
+// implemented _supervisor interrupt domain number_, inclusive."
+SMSDIA_TEST("SIDN holds the number of every implemented domain") {
+  Machine<TestType> m;
+  for (unsigned domain = 0; domain < TestType::domains; domain++) {
+    m.write("msdcfg", domain);
+    CHECK(m.read("msdcfg") == domain);
+  }
+}
+
+// ISA manual, "Write/Read Only Legal Values (WLRL)": an illegal write may trap, and otherwise the
+// field may read as anything. UDB's harts do not trap; this checks only that they never select a
+// domain that does not exist. See notes/smsdia-audit.md.
+SMSDIA_TEST("an illegal write of SIDN never selects a domain that does not exist") {
+  Machine<TestType> m;
+  for (unsigned number = TestType::domains; number < 64; number++) {
+    m.write("msdcfg", TestType::domains - 1);
+    m.hart().csr("msdcfg")->sw_write(Bits<64>{number}, Bits<8>{TestType::xlen});
+    CAPTURE(number);
+    CHECK(m.read("msdcfg") < TestType::domains);
+  }
+}
+
+// smsd.adoc: "Implementations without a defined use for these bits shall return zero when read."
+SMSDIA_TEST("the bits of msdcfg above SIDN are read-only zero") {
+  Machine<TestType> m;
+  m.write("msdcfg", (kAll << 6 | (TestType::domains - 1)) & (kAll >> (64 - TestType::xlen)));
+  CHECK(m.read("msdcfg") == TestType::domains - 1);
+}
+
+// "If there is only a single _supervisor interrupt domain_ connected to the hart, then `SIDN`
+// may be read-only zero." UDB makes it so, from reset on.
+TEST_CASE("with one domain SIDN is read-only zero", "[smsdia]") {
+  Machine<Rv64D1> m;
+  CHECK(m.read("msdcfg") == 0);
+  m.write("msdcfg", kAll);
+  CHECK(m.read("msdcfg") == 0);
+}
+
+// smsd.adoc: "if no optional extensions are implemented, this CSR becomes read-only zero."
+TEST_CASE("without Smsdia msdcfg is read-only zero", "[smsd]") {
+  Machine<Rv64Smsd> m;
+  CHECK(m.read("msdcfg") == 0);
+  m.write("msdcfg", kAll);
+  CHECK(m.read("msdcfg") == 0);
 }

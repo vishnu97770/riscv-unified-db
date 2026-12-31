@@ -13,8 +13,8 @@ is a different text.
 Lines marked "smsd" are in `smsd.adoc` of the same commit. Questions marked "smmtt" are issues in
 riscv/riscv-smmtt.
 
-**UDB does not fully support `Smsdia`.** It has the interrupt, its CSRs and its delegation. It does not
-have `msdcfg.SIDN`, or anything that depends on which domain is selected.
+**UDB does not fully support `Smsdia`.** It has the interrupt, its CSRs, its delegation and
+`msdcfg.SIDN`. It does not have anything that depends on which domain `SIDN` selects.
 
 ## Coverage
 
@@ -39,7 +39,7 @@ extension. "Modelling" is what a simulator needs to run it. See [Scope](#scope).
 | `msideieh` 0x75F, only when MXLEN is 32 | 270-272 | Done | `csr/Smsdia/msideieh.yaml` |
 | MSDEI is bit 14 of `mip`, `mie`, `sip` and `sie`, and of `mideleg` | 292-296 | Done | the five CSRs, `interrupt_code/` |
 | No delegation to VS-mode; `hideleg` bit 14 is read-only zero | 296-298 | Done, by having no such field | tested |
-| `msdcfg` 0x74E, with `SIDN` in bits 5:0 | 182-194, smsd 299-334 | **Not done** | Mentorship |
+| `msdcfg` 0x74E, with `SIDN` in bits 5:0 | 182-194, smsd 299-334 | Done, without the fields of `Smsdqosid` | `csr/Smsd/msdcfg.yaml` |
 
 ### 3. Configuration constraints
 
@@ -47,8 +47,8 @@ extension. "Modelling" is what a simulator needs to run it. See [Scope](#scope).
 |---|---|---|---|
 | Domains are numbered from 0, and there are at most 64 | 41-43, 190-194 | Done | `NUM_SUPERVISOR_INTERRUPT_DOMAINS` |
 | `mideleg` bit 14 is writable only with `Smsdia` | 295-296 | Done | `MIDELEG_DELEGATABLE.yaml` |
-| `SIDN` is WLRL: 0 to the highest domain number | 190-192 | **Not done** | Mentorship, with `msdcfg` |
-| `SIDN` may be read-only zero when there is one domain | 193-194 | **Not done** | Mentorship, with `msdcfg` |
+| `SIDN` is WLRL: 0 to the highest domain number | 190-192 | Done; a generated hart does not trap, see below | `csr/Smsd/msdcfg.yaml` |
+| `SIDN` may be read-only zero when there is one domain | 193-194 | Done: it always is | the same |
 | `GEILEN` may differ between domains | 376-378 | **Not done**: UDB has one value | Modelling |
 
 ### 4. Executable semantics
@@ -77,9 +77,10 @@ reaches LCOFI when S-mode is on. Neither came with `Smsdia`.
 
 ## SIDN, the state of each domain, and `msideip`
 
-- **`SIDN` is not blocked.** UDB already has WLRL fields, such as `mcause.CODE`, and
-  `TRAP_ON_ILLEGAL_WLRL` for what an illegal write does. `msdcfg` belongs to `Smsd`, and `Smsdqosid` has
-  fields in it too (smsd 305-316). The bits of an extension that is not there are read-only zero.
+- **`SIDN` can be written and read, and selects nothing yet.** Everything in part 5, and the pair of
+  `hgeip` and `hgeie`, needs a model of more than one domain. With one domain there is nothing to select.
+- **`msdcfg` belongs to `Smsd`.** It exists with `Smsd` alone, and is then read-only zero (smsd 9-12,
+  312-316).
 - **Each domain has its own `hgeip` and `hgeie`.** Software selects a domain with `SIDN` and then writes
   `hgeie`; the pairs are not saved and restored (a maintainer, in smmtt 319 and 244). With one domain,
   UDB's one pair is enough. With more, a generated hart would share it between them.
@@ -89,13 +90,33 @@ reaches LCOFI when S-mode is on. Neither came with `Smsdia`.
   controller signal sets `mip.SEIP`, but nothing sets `msideip` from it. A fix needs an input for each
   domain, and must know if an APLIC or an IMSIC implements it, because the two rules differ (252-263).
 
+## What an illegal write of `SIDN` does
+
+The specification says only that `SIDN` is WLRL. The ISA manual (`src/priv/csrs.adoc`, "Write/Read Only
+Legal Values") lets an illegal write trap, but does not require it. Without a trap the field may read as
+anything that depends only on the value written and the value before.
+
+UDB has the parameter `TRAP_ON_ILLEGAL_WLRL` for this, and `SIDN` returns `ILLEGAL_WLRL` like `mcause.CODE`
+does. **The generated C++ hart ignores both.** It cuts the 67-bit marker down to the width of the field,
+so an illegal write stores 0, which for `SIDN` selects domain 0, and never traps. Storing 0 is allowed
+if the hart does not trap. It is wrong when `TRAP_ON_ILLEGAL_WLRL` is true. The fix is in the generator and
+changes every WLRL field, so it is not part of this.
+
+## What `Smsd` still lacks
+
+- **`mmpt`**, which must exist whenever `Smsd` does (smsd 9-12). `Smsd` is in review upstream (PR 3035)
+  without its CSRs. `msdcfg` is a file of its own, so it does not touch that definition.
+- **`SSRM`, `SSMM`, `SRL` and `SML`** in `msdcfg`, which `Smsdqosid` defines (smsd 309-310). UDB
+  reads them as zero, also in a configuration that has `Smsdqosid`, where that is wrong. UDB's
+  `Smsdqosid` is from the older `v0.9.0` release and does not require `Smsd`.
+
 ## Scope
 
 The mentorship is "UDB and ISA Explorer coverage for missing supervisor and machine-level extensions"
 (upstream issue 2507, 2026-12-24). Its full description was not published when this was written, so the
 split is a judgment: coverage means the extension, its CSRs, fields and constraints.
 
-- **Mentorship:** `msdcfg.SIDN` and its legal values, in UDB and then in the ISA Explorer.
+- **Mentorship:** `msdcfg.SIDN` and its legal values. Done in UDB; the ISA Explorer is next.
 - **Modelling, later:** everything in the tables with that scope.
 
 ## Dependencies
@@ -126,7 +147,9 @@ The specification states no dependency for `Smsdia`. It does for `Smgeien` (line
 - `NUM_SUPERVISOR_INTERRUPT_DOMAINS` is a UDB parameter. The text speaks of "N implemented"
   domains (line 41) and 64 at most (line 192), but names no parameter.
 - `msideie` bits of domains that do not exist are read-only zero. The text says only WARL.
-- The specification gives no reset values. The enables are `UNDEFINED_LEGAL`. `msideip` and
+- `SIDN` is read-only zero when there is one domain. The text allows that and does not require it.
+- Bits 63:32 of `msdcfg` read as zero on RV64. The text says that it is MXLEN wide, but draws 32 bits.
+- The specification gives no reset values. `SIDN`, with several domains, and the enables are `UNDEFINED_LEGAL`. `msideip` and
   `mip.MSDEIP` have 0, like `hgeip`, because they show signals and hold no state.
   `mideleg.MSDEI` has 0, like the other bits of `mideleg`.
 
@@ -141,16 +164,16 @@ always have been 0. All of UDB's checks pass with that bug. `sip` now uses `mip.
 | What | Command |
 |---|---|
 | Data: identity, RV32 and RV64, delegation rule, 0, 1, 32, 33, 64 and 65 domains | `mise exec -- uv run pytest tests/python/architecture/test_smsdia.py` |
-| Behavior, in generated C++ harts: RV32 with 33 and 64 domains, RV64 with 1 and 64 | `mise exec -- tests/hart/smsdia/run.sh` |
+| `msdcfg`: identity, presence, `SIDN` with 1, 2, 33 and 64 domains, legal and illegal values | `mise exec -- uv run pytest tests/python/architecture/test_smsd.py` |
+| Behavior, in generated C++ harts: RV32 with 33 and 64 domains, RV64 with 1 and 64, and with `Smsd` alone | `mise exec -- tests/hart/smsdia/run.sh` |
 
-The second needs a C++ compiler, GMP and network access, and takes several minutes the first
+The last needs a C++ compiler, GMP and network access, and takes several minutes the first
 time. CI does not run it.
 
 ## Follow-ups, in order
 
-1. **`msdcfg` with `SIDN`**, in UDB. `Smsd` is in review upstream (PR 3035) without its CSRs, so this needs
-   coordination before it goes anywhere but this fork.
-2. **The ISA Explorer**, which gets the register from UDB. It already has the four CSRs and the parameter.
+1. **The ISA Explorer**, which gets `msdcfg` from UDB. It already has the four CSRs and the parameter.
+2. **Traps for illegal WLRL writes** in the generated hart, for every WLRL field.
 3. **An internal `hgeip` and `hgeie` for each domain**, and an interrupt input for each domain.
 4. **`msideip`** computed from those, and then the `Smgeien` rule for it.
 5. **IMSIC and APLIC**, which need a controller model first.
